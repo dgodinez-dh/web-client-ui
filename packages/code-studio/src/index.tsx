@@ -1,3 +1,7 @@
+// This import installs the popout window service, which runs timers and
+// animation frames on a visible window. It must be the first import so modules
+// like React get the shimmed functions when they keep references at import.
+import './installPopoutWindowService';
 import { createRoot } from 'react-dom/client';
 import React, { Suspense } from 'react';
 import '@deephaven/components/styles/BaseStyleSheet.css'; // Do NOT move any lower. This needs to be imported before any other styles

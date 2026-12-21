@@ -13,6 +13,7 @@ export * from './isNonEmptyString';
 export * from './isNotNullOrUndefined';
 export * from './MessageUtils';
 export { default as Pending } from './Pending';
+export * from './PopoutWindowService';
 export * from './PromiseUtils';
 export * from './Asserts';
 export * from './ErrorUtils';
