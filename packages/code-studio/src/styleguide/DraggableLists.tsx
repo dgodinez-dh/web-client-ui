@@ -34,7 +34,7 @@ interface DraggableLists {
 interface DraggableListsState {
   items: Array<unknown[]>;
   lists: Array<React.RefObject<DraggableListInput>>;
-  selectedRanges: Array<Range[]>;
+  selectedRanges: Array<readonly Range[]>;
 }
 
 class DraggableLists extends Component<
@@ -76,7 +76,7 @@ class DraggableLists extends Component<
 
   handleDragEnd(
     e: DropResult
-  ): { items: unknown[][]; selectedRanges: Range[][] } | undefined {
+  ): { items: unknown[][]; selectedRanges: (readonly Range[])[] } | undefined {
     console.log('handleDragEnd', e);
 
     const { source, destination } = e;
@@ -149,8 +149,12 @@ class DraggableLists extends Component<
     listSelectedRanges: readonly Range[]
   ): void {
     this.setState(({ selectedRanges }) => {
+      // A copy would differ from ItemList's state, so it would sync and report it back forever
+      if (selectedRanges[listIndex] === listSelectedRanges) {
+        return null;
+      }
       const newSelectedRanges = [...selectedRanges];
-      newSelectedRanges[listIndex] = [...listSelectedRanges];
+      newSelectedRanges[listIndex] = listSelectedRanges;
       return { selectedRanges: newSelectedRanges };
     });
   }
@@ -163,7 +167,7 @@ class DraggableLists extends Component<
   getDraggableList = memoize(
     (
       items: unknown[],
-      selectedRanges: Range[],
+      selectedRanges: readonly Range[],
       ref: React.RefObject<DraggableListInput>,
       listIndex: number
     ) => (

@@ -12,7 +12,7 @@ interface DraggableListInputProps {
   isMultiSelect: boolean;
   items: Array<unknown>;
   onSelectionChange: (listSelectedRanges: readonly Range[]) => void;
-  selectedRanges: Range[];
+  selectedRanges: readonly Range[];
 }
 interface DraggableListInputState {
   topRow: number | null;
