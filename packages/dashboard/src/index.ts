@@ -11,6 +11,7 @@ export * from './DashboardUtils';
 export { default as DashboardUtils } from './DashboardUtils';
 export * from './LazyDashboard';
 export * from './layout';
+export * from './popout';
 export * from './redux';
 export {
   type BasePanelProps,

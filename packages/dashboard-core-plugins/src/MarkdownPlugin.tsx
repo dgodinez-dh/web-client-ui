@@ -66,7 +66,14 @@ export function MarkdownPlugin(props: MarkdownPluginProps): JSX.Element | null {
   useEffect(
     function registerComponentsAndReturnCleanup() {
       const cleanups = [
-        registerComponent(MarkdownPanel.COMPONENT, MarkdownPanel),
+        registerComponent(
+          MarkdownPanel.COMPONENT,
+          MarkdownPanel,
+          undefined,
+          undefined,
+          // Its editor is Monaco, which doesn't support popout windows yet
+          { canPopout: false }
+        ),
       ];
 
       return () => {

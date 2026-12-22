@@ -46,6 +46,7 @@ import {
   emitCycleToNextTab,
   emitCycleToPreviousTab,
   type DehydratedPanelProps,
+  PopoutManagerProvider,
 } from '@deephaven/dashboard';
 import {
   ConsolePlugin,
@@ -112,6 +113,8 @@ enum CycleDirection {
 }
 
 const log = Log.module('AppMainContainer');
+
+const POPOUT_URL = new URL('popout.html', document.baseURI).href;
 
 type InputFileFormat =
   | string
@@ -1049,31 +1052,33 @@ export class AppMainContainer extends Component<
             />
           </div>
         </div>
-        <AppDashboards
-          dashboards={this.getDashboards()}
-          activeDashboard={activeTabKey}
-          onGoldenLayoutChange={this.handleGoldenLayoutChange}
-          emptyDashboard={
-            activeTabKey === DEFAULT_DASHBOARD_ID ? (
-              <EmptyDashboard onAutoFillClick={this.handleAutoFillClick} />
-            ) : (
-              <LoadingOverlay data-testid="app-main-container-loading" />
-            )
-          }
-          plugins={[
-            <ConsolePlugin
-              key="ConsolePlugin"
-              hydrateConsole={AppMainContainer.hydrateConsole}
-              notebooksUrl={
-                new URL(
-                  `${import.meta.env.VITE_ROUTE_NOTEBOOKS}`,
-                  document.baseURI
-                ).href
-              }
-            />,
-            ...dashboardPlugins,
-          ]}
-        />
+        <PopoutManagerProvider popoutUrl={POPOUT_URL}>
+          <AppDashboards
+            dashboards={this.getDashboards()}
+            activeDashboard={activeTabKey}
+            onGoldenLayoutChange={this.handleGoldenLayoutChange}
+            emptyDashboard={
+              activeTabKey === DEFAULT_DASHBOARD_ID ? (
+                <EmptyDashboard onAutoFillClick={this.handleAutoFillClick} />
+              ) : (
+                <LoadingOverlay data-testid="app-main-container-loading" />
+              )
+            }
+            plugins={[
+              <ConsolePlugin
+                key="ConsolePlugin"
+                hydrateConsole={AppMainContainer.hydrateConsole}
+                notebooksUrl={
+                  new URL(
+                    `${import.meta.env.VITE_ROUTE_NOTEBOOKS}`,
+                    document.baseURI
+                  ).href
+                }
+              />,
+              ...dashboardPlugins,
+            ]}
+          />
+        </PopoutManagerProvider>
         <SlideTransition in={isSettingsMenuShown} mountOnEnter unmountOnExit>
           <SettingsMenu
             serverConfigValues={serverConfigValues}

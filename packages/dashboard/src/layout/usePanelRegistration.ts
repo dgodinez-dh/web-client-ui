@@ -5,6 +5,7 @@ import {
   type PanelComponentType,
   type PanelDehydrateFunction,
   type PanelHydrateFunction,
+  type PanelRegistrationOptions,
 } from '../DashboardPlugin';
 
 /**
@@ -14,6 +15,7 @@ import {
  * @param ComponentType
  * @param hydrate
  * @param dehydrate
+ * @param options Options for the panel, such as whether it can pop out
  */
 export default function usePanelRegistration<
   P extends DashboardPanelProps,
@@ -22,7 +24,8 @@ export default function usePanelRegistration<
   registerComponent: DashboardPluginComponentProps['registerComponent'],
   ComponentType: PanelComponentType<P, C>,
   hydrate?: PanelHydrateFunction,
-  dehydrate?: PanelDehydrateFunction
+  dehydrate?: PanelDehydrateFunction,
+  options?: PanelRegistrationOptions
 ): void {
   const name = ComponentType.COMPONENT ?? ComponentType.displayName;
 
@@ -37,11 +40,12 @@ export default function usePanelRegistration<
       name,
       ComponentType,
       hydrate,
-      dehydrate
+      dehydrate,
+      options
     );
 
     return () => {
       deregister();
     };
-  }, [ComponentType, dehydrate, hydrate, name, registerComponent]);
+  }, [ComponentType, dehydrate, hydrate, name, options, registerComponent]);
 }

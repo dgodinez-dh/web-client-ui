@@ -112,6 +112,12 @@ export default defineConfig(({ mode }) => {
       target: browserslistToEsbuild(),
       emptyOutDir: true,
       sourcemap: true,
+      rollupOptions: {
+        input: {
+          main: path.resolve(__dirname, 'index.html'),
+          popout: path.resolve(__dirname, 'popout.html'),
+        },
+      },
     },
     optimizeDeps: {
       exclude: ['@astral-sh/ruff-wasm-web'], // Needed so the wasm file works in dev mode

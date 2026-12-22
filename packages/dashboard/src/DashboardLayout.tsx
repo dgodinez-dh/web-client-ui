@@ -21,7 +21,7 @@ import { type RootState } from '@deephaven/redux';
 import { useDispatch, useSelector } from 'react-redux';
 import PanelManager, { type ClosedPanels } from './PanelManager';
 import PanelErrorBoundary from './PanelErrorBoundary';
-import LayoutUtils, { isReactComponentConfig } from './layout/LayoutUtils';
+import LayoutUtils from './layout/LayoutUtils';
 import {
   canHaveRef,
   dehydrate as dehydrateDefault,
@@ -36,10 +36,12 @@ import {
   type PanelDehydrateFunction,
   type PanelHydrateFunction,
   type PanelProps,
+  type PanelRegistrationOptions,
   type DehydratedPanelProps,
 } from './DashboardPlugin';
 import DashboardPanelWrapper from './DashboardPanelWrapper';
 import { PanelIdContext } from './usePanelId';
+import { usePopoutManager } from './popout/PopoutManagerContext';
 
 export type DashboardLayoutConfig = ItemConfig[];
 
@@ -114,12 +116,14 @@ export function DashboardLayout({
     () => new Map<string, PanelDehydrateFunction>(),
     []
   );
+  const canPopoutMap = useMemo(() => new Map<string, boolean>(), []);
   const registerComponent = useCallback(
     (
       name: string,
       componentType: PanelComponentType,
       componentHydrate = hydrate,
-      componentDehydrate = dehydrate
+      componentDehydrate = dehydrate,
+      options: PanelRegistrationOptions = {}
     ) => {
       log.debug2(
         'registerComponent',
@@ -182,9 +186,18 @@ export function DashboardLayout({
       );
       hydrateMap.set(name, componentHydrate);
       dehydrateMap.set(name, componentDehydrate);
+      canPopoutMap.set(name, options.canPopout ?? true);
       return cleanup;
     },
-    [hydrate, dehydrate, hydrateMap, dehydrateMap, layout, panelWrapper]
+    [
+      hydrate,
+      dehydrate,
+      hydrateMap,
+      dehydrateMap,
+      canPopoutMap,
+      layout,
+      panelWrapper,
+    ]
   );
   const hydrateComponent = useCallback(
     (name: string, props: DehydratedPanelProps) =>
@@ -201,6 +214,25 @@ export function DashboardLayout({
         id
       ),
     [dehydrateMap, id]
+  );
+  // Unregistered components pass through as placeholders, which can pop out
+  const canPopout = useCallback(
+    (name: string) => canPopoutMap.get(name) ?? true,
+    [canPopoutMap]
+  );
+
+  const popoutManager = usePopoutManager();
+  // Register this dashboard with the popout manager so it can handle popout windows
+  useEffect(
+    function registerWithPopoutManager() {
+      return popoutManager?.registerDashboard(id, {
+        layout,
+        hydrateComponent,
+        dehydrateComponent,
+        canPopout,
+      });
+    },
+    [canPopout, dehydrateComponent, hydrateComponent, id, layout, popoutManager]
   );
   const panelManager = useMemo(
     () =>
@@ -302,22 +334,7 @@ export function DashboardLayout({
 
   const handleComponentCreated = useCallback((item: AbstractContentItem) => {
     log.debug2('handleComponentCreated', item);
-
-    if (
-      item == null ||
-      item.config == null ||
-      !isReactComponentConfig(item.config) ||
-      item.config.component == null ||
-      item.element == null
-    ) {
-      return;
-    }
-
-    const cssComponent = item.config.component
-      .replace(/([a-z])([A-Z])/g, '$1-$2')
-      .toLowerCase();
-    const cssClass = `${cssComponent}-component`;
-    item.element.addClass(cssClass);
+    LayoutUtils.addComponentCssClass(item);
   }, []);
 
   const handleReactChildrenChange = useCallback(() => {

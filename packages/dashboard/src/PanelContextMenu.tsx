@@ -14,6 +14,7 @@ import { connect } from 'react-redux';
 import { type ClosedPanel } from './PanelManager';
 import { LayoutUtils } from './layout';
 import { PanelEvent } from './PanelEvent';
+import { PopoutManagerContext } from './popout/PopoutManagerContext';
 
 interface PanelContextMenuProps {
   additionalActions: ResolvableContextAction[];
@@ -35,6 +36,11 @@ class PanelContextMenu extends PureComponent<
     additionalActions: [],
   };
 
+  static contextType = PopoutManagerContext;
+
+  // eslint-disable-next-line react/static-property-placement, react/sort-comp
+  declare context: React.ContextType<typeof PopoutManagerContext>;
+
   constructor(props: PanelContextMenuProps) {
     super(props);
 
@@ -42,6 +48,8 @@ class PanelContextMenu extends PureComponent<
     this.handleCloseTabsRight = this.handleCloseTabsRight.bind(this);
     this.handleCloseTabsAll = this.handleCloseTabsAll.bind(this);
     this.handleReopenLast = this.handleReopenLast.bind(this);
+    this.handlePopOut = this.handlePopOut.bind(this);
+    this.handlePopIn = this.handlePopIn.bind(this);
   }
 
   getAllTabs(): Tab[] {
@@ -85,6 +93,18 @@ class PanelContextMenu extends PureComponent<
   handleReopenLast(): void {
     const { glContainer, glEventHub } = this.props;
     glEventHub.emit(PanelEvent.REOPEN_LAST, glContainer);
+  }
+
+  handlePopOut(): void {
+    const { glContainer } = this.props;
+    const { context: popoutManager } = this;
+    popoutManager?.popOut(glContainer);
+  }
+
+  handlePopIn(): void {
+    const { glContainer } = this.props;
+    const { context: popoutManager } = this;
+    popoutManager?.popIn(glContainer);
   }
 
   canCloseTabsRight(): boolean {
@@ -145,6 +165,28 @@ class PanelContextMenu extends PureComponent<
       action: this.handleReopenLast,
       disabled: this.canReopenLast(),
     }));
+
+    const { context: popoutManager } = this;
+    if (popoutManager != null) {
+      if (popoutManager.isPopoutLayout(glContainer.layoutManager)) {
+        contextActions.push({
+          title: 'Return to dashboard',
+          group: ContextActions.groups.medium + 2005,
+          action: this.handlePopIn,
+        });
+      } else {
+        const canPopout = popoutManager.canPopout(glContainer);
+        contextActions.push({
+          title: 'Pop out',
+          description: canPopout
+            ? undefined
+            : "This panel can't be popped out yet",
+          group: ContextActions.groups.medium + 2005,
+          action: this.handlePopOut,
+          disabled: !canPopout,
+        });
+      }
+    }
 
     const closable = glContainer.tab?.contentItem?.config?.isClosable;
     contextActions.push({

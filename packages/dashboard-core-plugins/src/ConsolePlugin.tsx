@@ -11,6 +11,7 @@ import {
   LayoutUtils,
   type PanelComponent,
   type PanelHydrateFunction,
+  type PanelRegistrationOptions,
   useListener,
   usePanelRegistration,
 } from '@deephaven/dashboard';
@@ -33,6 +34,9 @@ import { setDashboardConsoleSettings } from './redux';
 import useConfigureRuff from './useConfigureRuff';
 
 const log = Log.module('ConsolePlugin');
+
+// Monaco doesn't support popout windows yet
+const MONACO_PANEL_OPTIONS: PanelRegistrationOptions = { canPopout: false };
 
 type NotebookPanelComponent = PanelComponent & {
   notebook: ScriptEditor;
@@ -585,11 +589,35 @@ export function ConsolePlugin(
     [notebooksUrl]
   );
 
-  usePanelRegistration(registerComponent, ConsolePanel, hydrateConsole);
-  usePanelRegistration(registerComponent, CommandHistoryPanel);
+  usePanelRegistration(
+    registerComponent,
+    ConsolePanel,
+    hydrateConsole,
+    undefined,
+    MONACO_PANEL_OPTIONS
+  );
+  usePanelRegistration(
+    registerComponent,
+    CommandHistoryPanel,
+    undefined,
+    undefined,
+    MONACO_PANEL_OPTIONS
+  );
   usePanelRegistration(registerComponent, FileExplorerPanel);
-  usePanelRegistration(registerComponent, LogPanel);
-  usePanelRegistration(registerComponent, NotebookPanel, hydrateNotebook);
+  usePanelRegistration(
+    registerComponent,
+    LogPanel,
+    undefined,
+    undefined,
+    MONACO_PANEL_OPTIONS
+  );
+  usePanelRegistration(
+    registerComponent,
+    NotebookPanel,
+    hydrateNotebook,
+    undefined,
+    MONACO_PANEL_OPTIONS
+  );
 
   useListener(layout.eventHub, ConsoleEvent.SEND_COMMAND, handleSendCommand);
   useListener(

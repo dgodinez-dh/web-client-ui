@@ -1,0 +1,359 @@
+import { nanoid } from 'nanoid';
+import type GoldenLayout from '@deephaven/golden-layout';
+import type { Container, ReactComponentConfig } from '@deephaven/golden-layout';
+import { ToastQueue } from '@deephaven/components';
+import Log from '@deephaven/log';
+import { getPopoutWindowService } from '@deephaven/utils';
+import LayoutUtils, { isReactComponentConfig } from '../layout/LayoutUtils';
+import type {
+  PanelDehydraterFunction,
+  PanelHydraterFunction,
+} from '../PanelManager';
+import { markPanelMoving } from './PanelMoves';
+
+const log = Log.module('PopoutManager');
+
+const BLOCKED_MESSAGE =
+  'Pop-ups are blocked for this site. Allow pop-ups to pop out panels.';
+
+const TOAST_TIMEOUT_MS = 5000;
+
+/** What the popout manager needs from each dashboard */
+export type PopoutDashboard = {
+  layout: GoldenLayout;
+  hydrateComponent: PanelHydraterFunction;
+  dehydrateComponent: PanelDehydraterFunction;
+  canPopout: (componentName: string) => boolean;
+};
+
+export type PopoutWindowState = {
+  id: string;
+  window: Window;
+  dashboardId: string;
+  /** Config of the panel the window shows when it opens */
+  initialConfig: ReactComponentConfig;
+};
+
+type WindowsListener = (windows: readonly PopoutWindowState[]) => void;
+
+/**
+ * Screen position and size of a panel, used to open its window in the same
+ * place
+ */
+function getScreenBounds(container: Container): string {
+  const element = container.getElement()[0];
+  const ownerWindow = element.ownerDocument.defaultView;
+  const rect = element.getBoundingClientRect();
+  if (ownerWindow == null) {
+    return `width=${rect.width},height=${rect.height}`;
+  }
+  const left = Math.round(ownerWindow.screenX + rect.left);
+  const top = Math.round(ownerWindow.screenY + rect.top);
+  return `left=${left},top=${top},width=${Math.round(
+    rect.width
+  )},height=${Math.round(rect.height)}`;
+}
+
+/**
+ * Remove a panel from its layout without closing it
+ * @param dashboard The dashboard that owns the panel
+ * @param container The panel's container
+ * @returns Hydrated config to add the panel to another layout
+ */
+function takePanel(
+  dashboard: PopoutDashboard,
+  container: Container
+): ReactComponentConfig | null {
+  const config = LayoutUtils.getComponentConfigFromContainer(container);
+  if (config == null || !isReactComponentConfig(config)) {
+    return null;
+  }
+  const dehydratedConfig = dashboard.dehydrateComponent(
+    config.component,
+    config
+  );
+  if (dehydratedConfig == null) {
+    return null;
+  }
+  const props = dashboard.hydrateComponent(
+    config.component,
+    dehydratedConfig.props
+  );
+  markPanelMoving(container);
+  container.parent.remove();
+  return { ...dehydratedConfig, props };
+}
+
+/**
+ * Moves dashboard panels into popout windows and back. The main window keeps
+ * running the panels and renders them into each popout through a portal, into
+ * a popout layout that shares the dashboard's event hub and components.
+ */
+export class PopoutManager {
+  private readonly popoutUrl: string;
+
+  private readonly dashboards = new Map<string, PopoutDashboard>();
+
+  private windows: readonly PopoutWindowState[] = [];
+
+  /** Popout layouts, by window ID */
+  private readonly popoutLayouts = new Map<string, GoldenLayout>();
+
+  private readonly listeners = new Set<WindowsListener>();
+
+  private removeClosedListener?: () => void;
+
+  /**
+   * @param popoutUrl URL of the page popout windows open, `popout.html`
+   */
+  constructor(popoutUrl: string) {
+    this.popoutUrl = popoutUrl;
+    this.handleWindowClosed = this.handleWindowClosed.bind(this);
+    this.subscribe = this.subscribe.bind(this);
+    this.getWindows = this.getWindows.bind(this);
+  }
+
+  /** Start tracking popout windows closing */
+  start(): void {
+    this.removeClosedListener =
+      getPopoutWindowService().addWindowClosedListener(this.handleWindowClosed);
+  }
+
+  /** Stop tracking popout windows and close them */
+  stop(): void {
+    this.removeClosedListener?.();
+    this.removeClosedListener = undefined;
+    this.closeAll();
+  }
+
+  /**
+   * Let panels in a dashboard pop out
+   * @param dashboardId ID of the dashboard
+   * @param dashboard The dashboard's layout and panel functions
+   * @returns Function that unregisters the dashboard and closes its windows
+   */
+  registerDashboard(
+    dashboardId: string,
+    dashboard: PopoutDashboard
+  ): () => void {
+    this.dashboards.set(dashboardId, dashboard);
+    return () => {
+      if (this.dashboards.get(dashboardId) !== dashboard) {
+        return;
+      }
+      this.dashboards.delete(dashboardId);
+      this.windows
+        .filter(state => state.dashboardId === dashboardId)
+        .forEach(state => this.closeWindow(state.id));
+    };
+  }
+
+  getDashboard(dashboardId: string): PopoutDashboard | undefined {
+    return this.dashboards.get(dashboardId);
+  }
+
+  getWindows(): readonly PopoutWindowState[] {
+    return this.windows;
+  }
+
+  /**
+   * Listen for windows opening and closing
+   * @returns Function that removes the listener
+   */
+  subscribe(listener: WindowsListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /**
+   * Called by the popout window when its layout is created or destroyed
+   * @param windowId ID of the window
+   * @param layout The window's layout, or null when it is destroyed
+   */
+  setPopoutLayout(windowId: string, layout: GoldenLayout | null): void {
+    if (layout == null) {
+      this.popoutLayouts.delete(windowId);
+    } else {
+      this.popoutLayouts.set(windowId, layout);
+    }
+  }
+
+  /**
+   * Whether a layout is in a popout window
+   * @param layout Layout to check
+   */
+  isPopoutLayout(layout: GoldenLayout): boolean {
+    return [...this.popoutLayouts.values()].includes(layout);
+  }
+
+  /**
+   * Whether a panel can pop out from its dashboard
+   * @param container Container of the panel
+   */
+  canPopout(container: Container): boolean {
+    const dashboard = this.getMainDashboard(container.layoutManager);
+    const config = LayoutUtils.getComponentConfigFromContainer(container);
+    return (
+      dashboard != null &&
+      config != null &&
+      isReactComponentConfig(config) &&
+      dashboard.canPopout(config.component)
+    );
+  }
+
+  /**
+   * Move a panel from its dashboard into a new window. Shows a toast if the
+   * browser blocks the window.
+   * @param container Container of the panel
+   */
+  popOut(container: Container): void {
+    const dashboardId = this.getDashboardIdForMainLayout(
+      container.layoutManager
+    );
+    const dashboard =
+      dashboardId == null ? undefined : this.dashboards.get(dashboardId);
+    if (
+      dashboardId == null ||
+      dashboard == null ||
+      !this.canPopout(container)
+    ) {
+      log.warn('Panel cannot pop out', container);
+      return;
+    }
+
+    const id = nanoid();
+    const popoutWindow = window.open(
+      this.popoutUrl,
+      `deephaven-popout-${id}`,
+      `popup,${getScreenBounds(container)}`
+    );
+    if (popoutWindow == null) {
+      ToastQueue.negative(BLOCKED_MESSAGE, { timeout: TOAST_TIMEOUT_MS });
+      return;
+    }
+
+    const initialConfig = takePanel(dashboard, container);
+    if (initialConfig == null) {
+      popoutWindow.close();
+      return;
+    }
+
+    this.setWindows([
+      ...this.windows,
+      { id, window: popoutWindow, dashboardId, initialConfig },
+    ]);
+  }
+
+  /**
+   * Move a panel from a popout window back to its dashboard. Closes the window
+   * if it has no panels left.
+   * @param container Container of the panel
+   */
+  popIn(container: Container): void {
+    const windowId = this.getWindowIdForLayout(container.layoutManager);
+    const state = this.windows.find(({ id }) => id === windowId);
+    const dashboard =
+      state == null ? undefined : this.dashboards.get(state.dashboardId);
+    if (windowId == null || dashboard == null) {
+      log.warn('Panel is not in a popout window', container);
+      return;
+    }
+
+    const config = takePanel(dashboard, container);
+    if (config == null) {
+      return;
+    }
+    LayoutUtils.openComponent({ root: dashboard.layout.root, config });
+    this.closeWindowIfEmpty(windowId);
+  }
+
+  /**
+   * Close a window if its layout has no panels left
+   * @param windowId ID of the window
+   */
+  closeWindowIfEmpty(windowId: string): void {
+    const layout = this.popoutLayouts.get(windowId);
+    if (layout != null && layout.root.contentItems.length === 0) {
+      this.closeWindow(windowId);
+    }
+  }
+
+  /**
+   * Close a window. Panels still in it close and go to their dashboard's
+   * closed panels.
+   * @param windowId ID of the window
+   */
+  closeWindow(windowId: string): void {
+    const state = this.windows.find(({ id }) => id === windowId);
+    if (state == null) {
+      return;
+    }
+    getPopoutWindowService().unregisterWindow(state.window);
+    this.setWindows(this.windows.filter(({ id }) => id !== windowId));
+    state.window.close();
+  }
+
+  /**
+   * Return the panel of a window that closed before it loaded, since it never
+   * rendered there
+   * @param windowId ID of the window
+   */
+  handleClosedBeforeLoad(windowId: string): void {
+    const state = this.windows.find(({ id }) => id === windowId);
+    if (state == null) {
+      return;
+    }
+    this.setWindows(this.windows.filter(({ id }) => id !== windowId));
+    const dashboard = this.dashboards.get(state.dashboardId);
+    if (dashboard != null) {
+      LayoutUtils.openComponent({
+        root: dashboard.layout.root,
+        config: state.initialConfig,
+      });
+    }
+  }
+
+  private closeAll(): void {
+    const { windows } = this;
+    this.setWindows([]);
+    windows.forEach(state => {
+      getPopoutWindowService().unregisterWindow(state.window);
+      state.window.close();
+    });
+  }
+
+  /** The user closed or reloaded a popout, so its panels close */
+  private handleWindowClosed(win: Window): void {
+    if (this.windows.some(state => state.window === win)) {
+      this.setWindows(this.windows.filter(state => state.window !== win));
+    }
+  }
+
+  private getMainDashboard(layout: GoldenLayout): PopoutDashboard | undefined {
+    const dashboardId = this.getDashboardIdForMainLayout(layout);
+    return dashboardId == null ? undefined : this.dashboards.get(dashboardId);
+  }
+
+  private getDashboardIdForMainLayout(
+    layout: GoldenLayout
+  ): string | undefined {
+    return [...this.dashboards].find(
+      ([, dashboard]) => dashboard.layout === layout
+    )?.[0];
+  }
+
+  private getWindowIdForLayout(layout: GoldenLayout): string | undefined {
+    return [...this.popoutLayouts].find(
+      ([, popoutLayout]) => popoutLayout === layout
+    )?.[0];
+  }
+
+  private setWindows(windows: readonly PopoutWindowState[]): void {
+    this.windows = windows;
+    this.listeners.forEach(listener => listener(windows));
+  }
+}
+
+export default PopoutManager;

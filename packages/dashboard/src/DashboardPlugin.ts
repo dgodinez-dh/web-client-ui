@@ -106,6 +106,11 @@ export interface DashboardPanelDefinition {
 
 export type DeregisterComponentFunction = () => void;
 
+export type PanelRegistrationOptions = {
+  /** Whether the panel can pop out into a separate window. Defaults to true. */
+  canPopout?: boolean;
+};
+
 export type PanelHydrateFunction = (
   props: DehydratedPanelProps,
   dashboardId: string
@@ -127,7 +132,8 @@ export type DashboardPluginComponentProps = {
     name: string,
     ComponentType: PanelComponentType<P, C>,
     hydrate?: PanelHydrateFunction,
-    dehydrate?: PanelDehydrateFunction
+    dehydrate?: PanelDehydrateFunction,
+    options?: PanelRegistrationOptions
   ) => DeregisterComponentFunction;
 };
 

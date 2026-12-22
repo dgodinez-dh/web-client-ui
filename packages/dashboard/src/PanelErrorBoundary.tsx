@@ -4,6 +4,7 @@ import type { Container, EventEmitter } from '@deephaven/golden-layout';
 import Log from '@deephaven/log';
 import PanelEvent from './PanelEvent';
 import LayoutUtils from './layout/LayoutUtils';
+import { consumePanelMoving } from './popout/PanelMoves';
 import './PanelErrorBoundary.css';
 
 const log = Log.module('PanelErrorBoundary');
@@ -40,6 +41,9 @@ class PanelErrorBoundary extends Component<
     const { glContainer, glEventHub } = this.props;
     const panelId = LayoutUtils.getIdFromContainer(glContainer);
     log.debug('componentWillUnmount', panelId);
+    if (consumePanelMoving(glContainer)) {
+      return;
+    }
     glEventHub.emit(PanelEvent.CLOSED, panelId, glContainer);
   }
 

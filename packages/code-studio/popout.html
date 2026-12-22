@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" style="overscroll-behavior: none">
+  <head>
+    <base href="%BASE_URL%" />
+    <meta charset="utf-8" />
+    <link rel="icon" href="%VITE_FAVICON%" />
+    <title>Deephaven</title>
+    <style>
+      html,
+      body,
+      #root {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+      }
+
+      /* Shown only if the main window never renders into this window, such as
+         after a refresh, since the page has no script of its own */
+      .popout-placeholder {
+        margin: 1rem;
+        font-family: sans-serif;
+        visibility: hidden;
+        animation: popout-placeholder-show 0s 3s forwards;
+      }
+
+      @keyframes popout-placeholder-show {
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <p class="popout-placeholder">
+        This window is managed by the Deephaven main window. Close it, then pop
+        the panel out again from the main window.
+      </p>
+    </div>
+  </body>
+</html>

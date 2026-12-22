@@ -996,6 +996,28 @@ class LayoutUtils {
   }
 
   /**
+   * Add a CSS class named after an item's component, such as
+   * `iris-grid-panel-component` for `IrisGridPanel`
+   * @param item The created item
+   */
+  static addComponentCssClass(item: ContentItem | null | undefined): void {
+    if (
+      item == null ||
+      item.config == null ||
+      !isReactComponentConfig(item.config) ||
+      item.config.component == null ||
+      item.element == null
+    ) {
+      return;
+    }
+
+    const cssComponent = item.config.component
+      .replace(/([a-z])([A-Z])/g, '$1-$2')
+      .toLowerCase();
+    item.element.addClass(`${cssComponent}-component`);
+  }
+
+  /**
    * Retrieve the ID of the panel provided
    * @param panel The panel to get the ID for
    * @returns Panel ID

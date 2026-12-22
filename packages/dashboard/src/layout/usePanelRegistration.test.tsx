@@ -31,6 +31,7 @@ const deregister = jest.fn();
 const registerComponent = jest.fn();
 const hydrate = jest.fn();
 const dehydrate = jest.fn();
+const options = { canPopout: false };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -46,7 +47,13 @@ it.each([
   'should register components with COMPONENT or displayName attributes and deregister on unmount: "%s"',
   (_label, ComponentType) => {
     const { unmount } = renderHook(() =>
-      usePanelRegistration(registerComponent, ComponentType, hydrate, dehydrate)
+      usePanelRegistration(
+        registerComponent,
+        ComponentType,
+        hydrate,
+        dehydrate,
+        options
+      )
     );
 
     const name =
@@ -58,7 +65,8 @@ it.each([
       name,
       ComponentType,
       hydrate,
-      dehydrate
+      dehydrate,
+      options
     );
 
     expect(deregister).not.toHaveBeenCalled();
