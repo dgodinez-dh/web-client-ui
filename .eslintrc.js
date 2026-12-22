@@ -12,6 +12,7 @@ const OPT_IN_POPOUT_PACKAGES = [
   'auth-plugins',
   'components',
   'filters',
+  'grid',
   'jsapi-bootstrap',
   'plugin',
   'react-hooks',

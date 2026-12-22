@@ -11,11 +11,19 @@ export function createTestPopoutWindow(): Window {
   if (popout == null) {
     throw new Error('Unable to create a test popout window');
   }
-  // jest.setup.ts only adds this jsdom gap to the main document
+  // jest.setup.ts only fills these jsdom gaps on the main window
   Object.defineProperty(popout.document, 'getAnimations', {
     value: () => [],
     writable: true,
   });
+  const mainWindow = window as Window & typeof globalThis;
+  const popoutGlobals = popout as Window & typeof globalThis;
+  Object.defineProperty(popout, 'ResizeObserver', {
+    value: mainWindow.ResizeObserver,
+    writable: true,
+  });
+  popoutGlobals.HTMLCanvasElement.prototype.getContext =
+    mainWindow.HTMLCanvasElement.prototype.getContext;
   return popout;
 }
 

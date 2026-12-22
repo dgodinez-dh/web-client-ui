@@ -9,7 +9,13 @@ import classNames from 'classnames';
 import memoize from 'memoize-one';
 import memoizee from 'memoizee';
 import clamp from 'lodash.clamp';
-import { assertNotNull, EMPTY_ARRAY, getChangedKeys } from '@deephaven/utils';
+import {
+  assertNotNull,
+  EMPTY_ARRAY,
+  getChangedKeys,
+  getOwnerDocument,
+  getOwnerWindow,
+} from '@deephaven/utils';
 import GridMetricCalculator, {
   type GridMetricState,
 } from './GridMetricCalculator';
@@ -397,7 +403,9 @@ class Grid extends PureComponent<GridProps, GridState> {
    * @returns The scale to use
    */
   static getScale(context: CanvasRenderingContext2D): number {
-    const devicePixelRatio = window.devicePixelRatio || 1;
+    // Monitors can differ in pixel ratio, so use the canvas's own window
+    const devicePixelRatio =
+      getOwnerWindow(context.canvas).devicePixelRatio || 1;
 
     // backingStorePixelRatio is deprecated, but check it just in case
     const legacyContext = context as LegacyCanvasRenderingContext2D;
@@ -427,7 +435,7 @@ class Grid extends PureComponent<GridProps, GridState> {
     width: number;
     height: number;
   } {
-    const style = window.getComputedStyle(element);
+    const style = getOwnerWindow(element).getComputedStyle(element);
     const width = parseFloat(style.width);
     const height = parseFloat(style.height);
     return {
@@ -461,7 +469,14 @@ class Grid extends PureComponent<GridProps, GridState> {
   canvasWrapper: RefObject<HTMLDivElement>;
 
   // Listen for resizing of the element and update the canvas appropriately
-  resizeObserver: ResizeObserver;
+  resizeObserver: ResizeObserver | null;
+
+  /**
+   * Window the grid renders in, which may be a popout. Frames, observers, and
+   * mouse capture must come from it, or they stop while the main window is
+   * hidden. Set on mount; a grid moved to another window is remounted.
+   */
+  ownerWindow: Window = getOwnerWindow();
 
   // We draw the canvas on the next animation frame, keep track of the next one
   animationFrame: number | null;
@@ -534,7 +549,7 @@ class Grid extends PureComponent<GridProps, GridState> {
     this.canvas = null;
     this.canvasContext = null;
     this.canvasWrapper = React.createRef();
-    this.resizeObserver = new window.ResizeObserver(this.handleResize);
+    this.resizeObserver = null;
     this.animationFrame = null;
 
     this.prevMetrics = null;
@@ -637,6 +652,7 @@ class Grid extends PureComponent<GridProps, GridState> {
   }
 
   componentDidMount(): void {
+    this.ownerWindow = getOwnerWindow(this.canvasWrapper.current);
     this.initContext();
 
     // Need to explicitly add wheel event to canvas so we can preventDefault/avoid passive listener issue
@@ -646,6 +662,10 @@ class Grid extends PureComponent<GridProps, GridState> {
       passive: false,
     });
     if (this.canvasWrapper.current != null) {
+      // Observers only notify while the window that created them renders
+      this.resizeObserver = new (
+        this.ownerWindow as Window & typeof globalThis
+      ).ResizeObserver(this.handleResize);
       this.resizeObserver.observe(this.canvasWrapper.current);
     }
 
@@ -795,22 +815,22 @@ class Grid extends PureComponent<GridProps, GridState> {
 
   componentWillUnmount(): void {
     if (this.animationFrame != null) {
-      cancelAnimationFrame(this.animationFrame);
+      this.ownerWindow.cancelAnimationFrame(this.animationFrame);
     }
 
     this.canvas?.removeEventListener('wheel', this.handleWheel);
 
-    window.removeEventListener(
+    this.ownerWindow.removeEventListener(
       'mousemove',
       this.handleMouseDrag as unknown as EventListenerOrEventListenerObject,
       true
     );
-    window.removeEventListener(
+    this.ownerWindow.removeEventListener(
       'mouseup',
       this.handleMouseUp as unknown as EventListenerOrEventListenerObject,
       true
     );
-    this.resizeObserver.disconnect();
+    this.resizeObserver?.disconnect();
 
     this.stopDragTimer();
 
@@ -1073,7 +1093,7 @@ class Grid extends PureComponent<GridProps, GridState> {
       return;
     }
 
-    this.animationFrame = requestAnimationFrame(() => {
+    this.animationFrame = this.ownerWindow.requestAnimationFrame(() => {
       this.animationFrame = null;
 
       try {
@@ -1903,26 +1923,28 @@ class Grid extends PureComponent<GridProps, GridState> {
 
   addDocumentCursor(cursor: string | null = null): void {
     if (this.documentCursor === Grid.getCursorClassName(cursor)) return;
+    const { documentElement } = getOwnerDocument(this.canvas);
     if (this.documentCursor != null) {
-      document.documentElement.classList.remove(this.documentCursor);
+      documentElement.classList.remove(this.documentCursor);
     }
     this.documentCursor = Grid.getCursorClassName(cursor);
     if (this.documentCursor != null) {
-      document.documentElement.classList.add(this.documentCursor);
+      documentElement.classList.add(this.documentCursor);
     }
-    document.documentElement.classList.add('grid-block-events');
+    documentElement.classList.add('grid-block-events');
     this.hasAddedBlockEvents = true;
   }
 
   removeDocumentCursor(): void {
+    const { documentElement } = getOwnerDocument(this.canvas);
     if (this.documentCursor != null) {
-      document.documentElement.classList.remove(this.documentCursor);
+      documentElement.classList.remove(this.documentCursor);
       this.documentCursor = null;
     }
     // Only remove grid-block-events if this Grid instance added it
     // This prevents one Grid from removing the class on unmount while another Grid is still dragging
     if (this.hasAddedBlockEvents) {
-      document.documentElement.classList.remove('grid-block-events');
+      documentElement.classList.remove('grid-block-events');
       this.hasAddedBlockEvents = false;
     }
   }
@@ -1979,7 +2001,7 @@ class Grid extends PureComponent<GridProps, GridState> {
    * @returns True if the active element is this grid
    */
   isFocused(): boolean {
-    return document.activeElement === this.canvas;
+    return getOwnerDocument(this.canvas).activeElement === this.canvas;
   }
 
   /**
@@ -2104,8 +2126,8 @@ class Grid extends PureComponent<GridProps, GridState> {
   }
 
   handleMouseDown(event: React.MouseEvent): void {
-    window.addEventListener('mousemove', this.handleMouseDrag, true);
-    window.addEventListener('mouseup', this.handleMouseUp, true);
+    this.ownerWindow.addEventListener('mousemove', this.handleMouseDrag, true);
+    this.ownerWindow.addEventListener('mouseup', this.handleMouseUp, true);
 
     if (event.button != null && event.button !== 0) {
       return;
@@ -2149,8 +2171,12 @@ class Grid extends PureComponent<GridProps, GridState> {
       return;
     }
 
-    window.removeEventListener('mousemove', this.handleMouseDrag, true);
-    window.removeEventListener('mouseup', this.handleMouseUp, true);
+    this.ownerWindow.removeEventListener(
+      'mousemove',
+      this.handleMouseDrag,
+      true
+    );
+    this.ownerWindow.removeEventListener('mouseup', this.handleMouseUp, true);
 
     this.stopDragTimer();
     this.removeDocumentCursor();

@@ -1,4 +1,5 @@
 /* eslint class-methods-use-this: "off" */
+import { getOwnerDocument } from '@deephaven/utils';
 import { type EventHandlerResult } from '../EventHandlerResult';
 import type Grid from '../Grid';
 import GridUtils from '../GridUtils';
@@ -110,8 +111,9 @@ class PasteKeyHandler extends KeyHandler {
         if (GridUtils.isModifierKeyDown(event)) {
           // Chrome doesn't allow the paste event on canvas elements
           // Instead, we capture the ctrl+v keydown, then do this to capture the input
-          const dummyInput = document.createElement('div');
-          document.body.appendChild(dummyInput);
+          const ownerDocument = getOwnerDocument(grid.canvas);
+          const dummyInput = ownerDocument.createElement('div');
+          ownerDocument.body.appendChild(dummyInput);
           dummyInput.setAttribute('contenteditable', 'true');
 
           // Give it invisible styling

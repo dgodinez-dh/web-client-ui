@@ -37,6 +37,8 @@ interface DataBarRenderMetrics {
 class DataBarCellRenderer extends CellRenderer {
   static getGradient = memoizeClear(
     (width: number, colors: string[]): CanvasGradient => {
+      // Only used to build a gradient, which any canvas context can draw with
+      // eslint-disable-next-line @deephaven/no-global-document
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
       if (ctx == null) {
