@@ -12,7 +12,7 @@ import {
   SelectValueList,
 } from '@deephaven/components';
 import type { dh } from '@deephaven/jsapi-types';
-import { EMPTY_FUNCTION, PromiseUtils } from '@deephaven/utils';
+import { EMPTY_FUNCTION, isHTMLElement, PromiseUtils } from '@deephaven/utils';
 import Log from '@deephaven/log';
 import {
   Formatter,
@@ -216,14 +216,14 @@ function TableInput(props: TableInputProps): JSX.Element {
       log.debug(
         'handleChildBlur',
         relatedTarget,
-        relatedTarget instanceof HTMLElement,
+        isHTMLElement(relatedTarget),
         parentRef.current,
         parentRef.current?.contains(relatedTarget)
       );
       if (
         !relatedTarget ||
         (parentRef.current &&
-          relatedTarget instanceof HTMLElement &&
+          isHTMLElement(relatedTarget) &&
           !parentRef.current.contains(relatedTarget))
       ) {
         onBlur();

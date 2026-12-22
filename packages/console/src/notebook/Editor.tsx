@@ -4,7 +4,7 @@
 import React, { Component, type ReactElement } from 'react';
 import classNames from 'classnames';
 import type * as monaco from 'monaco-editor';
-import { assertNotNull } from '@deephaven/utils';
+import { assertNotNull, getOwnerWindow } from '@deephaven/utils';
 import MonacoUtils from '../monaco/MonacoUtils';
 import './Editor.css';
 
@@ -37,16 +37,20 @@ class Editor extends Component<EditorProps, { error?: unknown }> {
       this.setState({ error });
     });
 
-    window.addEventListener('resize', this.handleResize);
+    this.resizeWindow = getOwnerWindow(this.container);
+    this.resizeWindow.addEventListener('resize', this.handleResize);
   }
 
   componentWillUnmount(): void {
-    window.removeEventListener('resize', this.handleResize);
+    this.resizeWindow?.removeEventListener('resize', this.handleResize);
 
     this.destroyEditor();
   }
 
   container: HTMLDivElement | null;
+
+  /** Window listening for resizes, which may be a popout */
+  resizeWindow?: Window;
 
   editor?: monaco.editor.IStandaloneCodeEditor;
 

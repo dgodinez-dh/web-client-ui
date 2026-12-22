@@ -21,7 +21,12 @@ import throttle from 'lodash.throttle';
 import type { JSZipObject } from 'jszip';
 import type { dh as DhType } from '@deephaven/jsapi-types';
 import Log from '@deephaven/log';
-import { assertNotNull, Pending, PromiseUtils } from '@deephaven/utils';
+import {
+  assertNotNull,
+  isElement,
+  Pending,
+  PromiseUtils,
+} from '@deephaven/utils';
 import ConsoleHistory from './console-history/ConsoleHistory';
 import { type ConsoleHistoryActionItem } from './console-history/ConsoleHistoryTypes';
 import SHORTCUTS from './ConsoleShortcuts';
@@ -840,8 +845,8 @@ export class Console extends PureComponent<ConsoleProps, ConsoleState> {
     // DragLeave gets fired for every child element, so make sure we're actually leaving the drop zone
     if (
       e.currentTarget == null ||
-      (e.currentTarget instanceof Element &&
-        e.relatedTarget instanceof Element &&
+      (isElement(e.currentTarget) &&
+        isElement(e.relatedTarget) &&
         e.currentTarget.contains(e.relatedTarget))
     ) {
       return;

@@ -152,6 +152,7 @@ function isRangedPlotlyAxis(value: unknown): value is { range: Range[] } {
 export function isWebGLSupported(): boolean {
   try {
     // https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/By_example/Detect_WebGL
+    // eslint-disable-next-line @deephaven/no-global-document -- offscreen canvas, only probes browser support
     const canvas = document.createElement('canvas');
     const gl =
       canvas.getContext('webgl') || canvas.getContext('experimental-webgl');

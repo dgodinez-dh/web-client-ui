@@ -24,6 +24,7 @@ import type {
 import {
   assertNotNull,
   type Brand,
+  getOwnerDocument,
   removeDefaultValues,
 } from '@deephaven/utils';
 import { type DashboardLayoutConfig } from '../DashboardLayout';
@@ -197,7 +198,9 @@ class LayoutUtils {
 
         // The addChild may cause the element that has focus to be removed from the DOM, which changes focus to the body
         // Try and maintain the focus as best we can. The unfocused element may still send a blur/focus event so that needs to be handled correctly.
-        const maintainFocusElement = document.activeElement;
+        const maintainFocusElement = getOwnerDocument(
+          parent.element[0]
+        ).activeElement;
         parent.contentItems[0].addChild(child);
         if (
           maintainFocusElement &&
@@ -692,7 +695,9 @@ class LayoutUtils {
     dragEvent?: MouseEvent;
   } = {}): void {
     // attempt to retain focus after dom manipulation, which can break focus
-    const maintainFocusElement = document.activeElement;
+    const maintainFocusElement = getOwnerDocument(
+      root?.element[0]
+    ).activeElement;
     const config = { ...configParam } as ReactComponentConfig;
 
     if (config.id == null) {
@@ -773,7 +778,10 @@ class LayoutUtils {
     config: ItemConfig & Record<string, unknown>,
     replaceExisting = true
   ): void {
-    const maintainFocusElement = document.activeElement; // attempt to retain focus after dom manipulation, which can break focus
+    // attempt to retain focus after dom manipulation, which can break focus
+    const maintainFocusElement = getOwnerDocument(
+      stack?.element[0]
+    ).activeElement;
 
     const searchConfig = { id: config.id };
 
@@ -826,7 +834,9 @@ class LayoutUtils {
     // Find the tab with the specified config and remove it
     // Same component was used to get the stack above, so getContentItemInStack shouldn't return null
     const oldContentItem = LayoutUtils.getContentItemInStack(stack, config);
-    const maintainFocusElement = document.activeElement; // attempt to retain focus after dom manipulation, which can break focus
+    const ownerDocument = getOwnerDocument(stack.element[0]);
+    // attempt to retain focus after dom manipulation, which can break focus
+    const maintainFocusElement = ownerDocument.activeElement;
     if (oldContentItem) {
       if (isComponent(oldContentItem)) {
         oldContentItem.container.close(closeOptions);
@@ -837,7 +847,7 @@ class LayoutUtils {
     // if focused element is still in dom restore focus, note it could have been in the removed panel so check first
     if (
       maintainFocusElement &&
-      document.contains(maintainFocusElement) &&
+      ownerDocument.contains(maintainFocusElement) &&
       isHTMLElement(maintainFocusElement)
     ) {
       maintainFocusElement.focus();

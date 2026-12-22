@@ -32,6 +32,7 @@ import {
   Radio,
   Select,
 } from '@deephaven/components';
+import { getPopoutWindowService } from '@deephaven/utils';
 
 import './FilterSetManager.css';
 
@@ -85,13 +86,15 @@ class FilterSetManager extends Component<
   FilterSetManagerState
 > {
   static animateScreenFlash(): void {
-    const overlay = document.createElement('div');
+    // Flash the window the user is working in
+    const ownerDocument = getPopoutWindowService().getFocusedWindow().document;
+    const overlay = ownerDocument.createElement('div');
     overlay.classList.add('screen-flash-overlay');
     overlay.addEventListener('animationend', () => {
       // Removing the element removes its event listeners
       overlay.remove();
     });
-    document.querySelector('body')?.appendChild(overlay);
+    ownerDocument.body.appendChild(overlay);
   }
 
   constructor(props: FilterSetManagerProps) {

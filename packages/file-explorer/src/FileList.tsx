@@ -4,7 +4,7 @@ import {
   type RenderItemProps,
 } from '@deephaven/components';
 import Log from '@deephaven/log';
-import { RangeUtils } from '@deephaven/utils';
+import { getOwnerDocument, isElement, RangeUtils } from '@deephaven/utils';
 import classNames from 'classnames';
 import React, {
   useCallback,
@@ -205,13 +205,14 @@ export function FileList(props: FileListProps): JSX.Element {
       // We need to reset reset the mouse state since we steal the drag
       itemList.current?.resetMouseState();
 
-      const newDragPlaceholder = document.createElement('div');
-      const dndPlaceholderContent = document.createElement('div');
+      const ownerDocument = getOwnerDocument(e.currentTarget);
+      const newDragPlaceholder = ownerDocument.createElement('div');
+      const dndPlaceholderContent = ownerDocument.createElement('div');
       dndPlaceholderContent.className = 'dnd-placeholder-content';
       dndPlaceholderContent.innerText = getDragPlaceholderText() ?? '';
       newDragPlaceholder.appendChild(dndPlaceholderContent);
       newDragPlaceholder.className = 'file-list-dnd-placeholder';
-      document.body.appendChild(newDragPlaceholder);
+      ownerDocument.body.appendChild(newDragPlaceholder);
       e.dataTransfer.setDragImage(newDragPlaceholder, 0, 0);
       e.dataTransfer.effectAllowed = 'move';
       setDragPlaceholder(newDragPlaceholder);
@@ -259,7 +260,7 @@ export function FileList(props: FileListProps): JSX.Element {
   const handleListDragOver = useCallback(
     (e: React.DragEvent<HTMLDivElement>) => {
       if (
-        e.target instanceof Element &&
+        isElement(e.target) &&
         e.target.classList.contains(ITEM_LIST_CLASS_NAME)
       ) {
         // Need to prevent default to enable drop
@@ -281,7 +282,7 @@ export function FileList(props: FileListProps): JSX.Element {
   const handleListDrop = useCallback(
     (e: React.DragEvent<HTMLDivElement>) => {
       if (
-        e.target instanceof Element &&
+        isElement(e.target) &&
         e.target.classList.contains(ITEM_LIST_CLASS_NAME)
       ) {
         log.debug('handleListDrop');

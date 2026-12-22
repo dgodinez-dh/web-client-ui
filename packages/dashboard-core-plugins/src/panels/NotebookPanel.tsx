@@ -53,7 +53,12 @@ import {
   type PanelMetadata,
 } from '@deephaven/dashboard';
 import Log from '@deephaven/log';
-import { assertNotNull, Pending, PromiseUtils } from '@deephaven/utils';
+import {
+  assertNotNull,
+  getPopoutWindowService,
+  Pending,
+  PromiseUtils,
+} from '@deephaven/utils';
 import type { Tab, CloseOptions } from '@deephaven/golden-layout';
 import type { dh } from '@deephaven/jsapi-types';
 import { ConsoleEvent, NotebookEvent } from '../events';
@@ -158,12 +163,19 @@ class NotebookPanel extends Component<NotebookPanelProps, NotebookPanelState> {
   }
 
   /**
-   * Returns number of unsaved notebooks.
+   * Returns number of unsaved notebooks in all windows.
    */
   static unsavedNotebookCount(): number {
-    return document.querySelectorAll(
-      `.${NotebookPanel.UNSAVED_INDICATOR_CLASS_NAME}.${NotebookPanel.UNSAVED_STATUS_CLASS_NAME}`
-    ).length;
+    return getPopoutWindowService()
+      .getWindows()
+      .reduce(
+        (count, win) =>
+          count +
+          win.document.querySelectorAll(
+            `.${NotebookPanel.UNSAVED_INDICATOR_CLASS_NAME}.${NotebookPanel.UNSAVED_STATUS_CLASS_NAME}`
+          ).length,
+        0
+      );
   }
 
   static defaultProps = {

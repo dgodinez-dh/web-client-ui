@@ -15,6 +15,7 @@ import {
   Type as FilterType,
 } from '@deephaven/filters';
 import clamp from 'lodash.clamp';
+import { getOwnerWindow } from '@deephaven/utils';
 import {
   isLinkableFromPanel,
   type Link,
@@ -98,12 +99,14 @@ export class LinkerOverlayContent extends Component<
   }
 
   componentDidMount(): void {
-    window.addEventListener('blur', this.handleBlur, true);
-    window.addEventListener('mousemove', this.handleMouseMove, true);
-    window.addEventListener('mouseup', this.handleMouseUp, true);
-    window.addEventListener('keydown', this.handleKeyDown, true);
-    window.addEventListener('keyup', this.handleKeyUp, true);
-    window.addEventListener('resize', this.handleResize, true);
+    const listenerWindow = getOwnerWindow(this.overlayRef.current);
+    this.listenerWindow = listenerWindow;
+    listenerWindow.addEventListener('blur', this.handleBlur, true);
+    listenerWindow.addEventListener('mousemove', this.handleMouseMove, true);
+    listenerWindow.addEventListener('mouseup', this.handleMouseUp, true);
+    listenerWindow.addEventListener('keydown', this.handleKeyDown, true);
+    listenerWindow.addEventListener('keyup', this.handleKeyUp, true);
+    listenerWindow.addEventListener('resize', this.handleResize, true);
   }
 
   // eslint-disable-next-line react/sort-comp
@@ -112,15 +115,24 @@ export class LinkerOverlayContent extends Component<
   }
 
   componentWillUnmount(): void {
-    window.removeEventListener('blur', this.handleBlur, true);
-    window.removeEventListener('mousemove', this.handleMouseMove, true);
-    window.removeEventListener('mouseup', this.handleMouseUp, true);
-    window.removeEventListener('keydown', this.handleKeyDown, true);
-    window.removeEventListener('keyup', this.handleKeyUp, true);
-    window.removeEventListener('resize', this.handleResize, true);
+    const { listenerWindow } = this;
+    if (listenerWindow == null) {
+      return;
+    }
+    listenerWindow.removeEventListener('blur', this.handleBlur, true);
+    listenerWindow.removeEventListener('mousemove', this.handleMouseMove, true);
+    listenerWindow.removeEventListener('mouseup', this.handleMouseUp, true);
+    listenerWindow.removeEventListener('keydown', this.handleKeyDown, true);
+    listenerWindow.removeEventListener('keyup', this.handleKeyUp, true);
+    listenerWindow.removeEventListener('resize', this.handleResize, true);
   }
 
   dialogRef: React.RefObject<HTMLInputElement>;
+
+  overlayRef = React.createRef<HTMLDivElement>();
+
+  /** Window the overlay listens on, which may be a popout */
+  listenerWindow?: Window;
 
   /** Gets the on screen points for a link start or end spec */
   getPointFromLinkPoint(linkPoint: LinkPoint): LinkerCoordinate {
@@ -321,6 +333,7 @@ export class LinkerOverlayContent extends Component<
 
     return (
       <div
+        ref={this.overlayRef}
         className={classNames('linker-overlay', {
           'danger-delete': mode === 'delete',
         })}

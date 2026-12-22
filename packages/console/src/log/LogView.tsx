@@ -5,7 +5,7 @@ import {
   DropdownMenu,
 } from '@deephaven/components';
 import { vsGear, dhTrashUndo } from '@deephaven/icons';
-import { assertNotNull } from '@deephaven/utils';
+import { assertNotNull, getOwnerWindow } from '@deephaven/utils';
 import type { dh } from '@deephaven/jsapi-types';
 import { type Placement } from 'popper.js';
 import type * as monaco from 'monaco-editor';
@@ -105,7 +105,8 @@ class LogView extends PureComponent<LogViewProps, LogViewState> {
     this.resetLogLevels();
     this.startListening();
 
-    window.addEventListener('resize', this.handleResize);
+    this.resizeWindow = getOwnerWindow(this.logPane.current);
+    this.resizeWindow.addEventListener('resize', this.handleResize);
   }
 
   componentDidUpdate(prevProps: LogViewProps, prevState: LogViewState): void {
@@ -129,8 +130,13 @@ class LogView extends PureComponent<LogViewProps, LogViewState> {
     this.stopFlushTimer();
     this.stopListening();
 
-    window.removeEventListener('resize', this.handleResize);
+    this.resizeWindow?.removeEventListener('resize', this.handleResize);
   }
+
+  logPane = React.createRef<HTMLDivElement>();
+
+  /** Window listening for resizes, which may be a popout */
+  resizeWindow?: Window;
 
   cancelListener?: () => void | null;
 
@@ -530,7 +536,7 @@ class LogView extends PureComponent<LogViewProps, LogViewState> {
     const { shownLogLevels } = this.state;
     const actions = this.getMenuActions(shownLogLevels);
     return (
-      <div className="log-pane h-100 w-100">
+      <div className="log-pane h-100 w-100" ref={this.logPane}>
         <div className="log-pane-menu">
           <Button
             kind="ghost"
