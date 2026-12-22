@@ -2,34 +2,19 @@ const buildPackageManifest = require('./packageManifest');
 
 const { packageNames, packageManifest } = buildPackageManifest();
 
-// Packages whose UI must work in popout windows. They use the element's own
-// document and window, not the global ones, which belong to the main window.
-// Add a package once it passes the @deephaven rules below. Once all the panel
-// packages are fixed, this will become an opt-out list of main-window-only
-// packages.
-const OPT_IN_POPOUT_PACKAGES = [
-  'app-utils',
-  'auth-plugins',
-  'chart',
-  'components',
-  'console',
-  'dashboard',
-  'dashboard-core-plugins',
-  'file-explorer',
-  'filters',
-  'grid',
-  'iris-grid',
-  'jsapi-bootstrap',
-  'jsapi-components',
-  'plugin',
-  'react-hooks',
-  'utils',
+// Packages that only run in the main window: the app entry points, logging,
+// and test helpers. Every other package's UI must work in popout windows, so
+// the @deephaven rules below make it use the element's own document and
+// window, not the global ones, which belong to the main window.
+const MAIN_WINDOW_ONLY_PACKAGES = [
+  'code-studio',
+  'embed-widget',
+  'log',
+  'test-utils',
 ];
 
 // Drawing code requests frames from the window it draws into
-const OPT_IN_POPOUT_DRAWING_PACKAGES = ['grid', 'chart'].filter(dir =>
-  OPT_IN_POPOUT_PACKAGES.includes(dir)
-);
+const DRAWING_PACKAGES = ['grid', 'chart'];
 
 const toSourceFiles = dirs =>
   dirs.map(dir => `packages/${dir}/src/**/*.@(ts|tsx)`);
@@ -38,6 +23,11 @@ const NON_SOURCE_FILES = [
   '**/*.test.@(ts|tsx)',
   '**/*.stories.@(ts|tsx)',
   '**/__mocks__/**',
+];
+
+const NON_POPOUT_FILES = [
+  ...NON_SOURCE_FILES,
+  ...MAIN_WINDOW_ONLY_PACKAGES.map(dir => `packages/${dir}/**`),
 ];
 
 module.exports = {
@@ -114,8 +104,8 @@ module.exports = {
       },
     },
     {
-      files: toSourceFiles(OPT_IN_POPOUT_PACKAGES),
-      excludedFiles: NON_SOURCE_FILES,
+      files: ['packages/*/src/**/*.@(ts|tsx)'],
+      excludedFiles: NON_POPOUT_FILES,
       plugins: ['@deephaven'],
       rules: {
         '@deephaven/no-dom-instanceof': 'error',
@@ -123,18 +113,13 @@ module.exports = {
         '@deephaven/no-global-window-listener': 'error',
       },
     },
-    // ESLint rejects an override with no files
-    ...(OPT_IN_POPOUT_DRAWING_PACKAGES.length > 0
-      ? [
-          {
-            files: toSourceFiles(OPT_IN_POPOUT_DRAWING_PACKAGES),
-            excludedFiles: NON_SOURCE_FILES,
-            plugins: ['@deephaven'],
-            rules: {
-              '@deephaven/no-global-animation-frame': 'error',
-            },
-          },
-        ]
-      : []),
+    {
+      files: toSourceFiles(DRAWING_PACKAGES),
+      excludedFiles: NON_SOURCE_FILES,
+      plugins: ['@deephaven'],
+      rules: {
+        '@deephaven/no-global-animation-frame': 'error',
+      },
+    },
   ],
 };
