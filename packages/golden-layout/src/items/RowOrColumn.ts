@@ -661,7 +661,8 @@ export default class RowOrColumn extends AbstractContentItem {
    */
   private _scheduleSetSize() {
     animFrame(
-      this.callDownwards.bind(this, 'setSize', undefined, undefined, undefined)
+      this.callDownwards.bind(this, 'setSize', undefined, undefined, undefined),
+      this.layoutManager.ownerWindow
     );
     // setSize only propagates downwards, so it repositions intersection handles
     // owned by this item and its descendants. A handle that sits at a crossing
@@ -675,9 +676,10 @@ export default class RowOrColumn extends AbstractContentItem {
    * Schedule intersection handle refresh after layout and browser positioning settle.
    */
   private _scheduleIntersectionRefresh() {
+    const { ownerWindow } = this.layoutManager;
     animFrame(() => {
-      animFrame(this._refreshIntersectionSplitters.bind(this));
-    });
+      animFrame(this._refreshIntersectionSplitters.bind(this), ownerWindow);
+    }, ownerWindow);
   }
 
   /**
@@ -844,7 +846,7 @@ export default class RowOrColumn extends AbstractContentItem {
         for (let i = 0; i < this._intersectionSplitter.length; i++) {
           this._positionIntersectionSplitter(this._intersectionSplitter[i]);
         }
-      });
+      }, this.layoutManager.ownerWindow);
     }
   }
 
@@ -880,10 +882,10 @@ export default class RowOrColumn extends AbstractContentItem {
    *
    * @returns True when a golden-layout drag is active.
    */
-  private static _isAnyDragInProgress(): boolean {
+  private _isAnyDragInProgress(): boolean {
+    const body = $(this.layoutManager.ownerDocument.body);
     return (
-      $(document.body).hasClass('lm_dragging') ||
-      $(document.body).hasClass('lm_intersection_dragging')
+      body.hasClass('lm_dragging') || body.hasClass('lm_intersection_dragging')
     );
   }
 
@@ -954,7 +956,7 @@ export default class RowOrColumn extends AbstractContentItem {
       // highlights) as well as 1D golden-layout splitter or panel drags, which
       // would otherwise flash the cross highlight as the pointer passes over a
       // crossing mid-drag.
-      if (this._isIntersectionDragging || RowOrColumn._isAnyDragInProgress()) {
+      if (this._isIntersectionDragging || this._isAnyDragInProgress()) {
         return;
       }
       this._setIntersectionHighlight(record, true);
@@ -966,7 +968,9 @@ export default class RowOrColumn extends AbstractContentItem {
     intersectionSplitter.element.on('mouseleave', () => {
       if (
         this._isIntersectionDragging ||
-        $(document.body).hasClass('lm_intersection_dragging')
+        $(this.layoutManager.ownerDocument.body).hasClass(
+          'lm_intersection_dragging'
+        )
       ) {
         return;
       }
@@ -1261,7 +1265,9 @@ export default class RowOrColumn extends AbstractContentItem {
     if (this._activeFourWayPartner != null) {
       this._setIntersectionHighlight(this._activeFourWayPartner, true);
     }
-    $(document.body).addClass('lm_intersection_dragging');
+    $(this.layoutManager.ownerDocument.body).addClass(
+      'lm_intersection_dragging'
+    );
   }
 
   /**
@@ -1457,7 +1463,9 @@ export default class RowOrColumn extends AbstractContentItem {
     this._activeFourWaySharedCenterMax = null;
     this._activeFourWayBaseCenter = null;
     this._activeFourWayPartnerBaseCenter = null;
-    $(document.body).removeClass('lm_intersection_dragging');
+    $(this.layoutManager.ownerDocument.body).removeClass(
+      'lm_intersection_dragging'
+    );
 
     this._scheduleSetSize();
   }

@@ -1,4 +1,5 @@
 import $ from 'jquery';
+import { getOwnerDocument } from '@deephaven/utils';
 import EventEmitter from './EventEmitter';
 import { Root } from '../items';
 
@@ -11,6 +12,7 @@ class DragListener extends EventEmitter {
   private _eElement: JQuery<HTMLElement> | undefined;
   private _oDocument: JQuery<Document> | undefined;
   private _eBody: JQuery<HTMLElement> | undefined;
+  private _window: Window;
   private _root: Root | undefined;
   private _destroyAfterMouseUp: boolean;
 
@@ -43,8 +45,8 @@ class DragListener extends EventEmitter {
     super();
 
     this._eElement = eElement;
-    this._oDocument = $(document);
-    this._eBody = $(document.body);
+    this._window = window;
+    this._updateOwnerDocument();
     this._root = root;
     // used by drag sources, to destroy listener at the right time
     this._destroyAfterMouseUp = destroyAfterMouseUp;
@@ -66,7 +68,7 @@ class DragListener extends EventEmitter {
     this._oDocument = undefined;
     this._eBody = undefined;
 
-    clearTimeout(this._timeout);
+    this._window.clearTimeout(this._timeout);
     this._timeout = undefined;
   }
 
@@ -74,6 +76,7 @@ class DragListener extends EventEmitter {
     oEvent.preventDefault();
 
     if (oEvent.button === 0) {
+      this._updateOwnerDocument();
       var coordinates = this._getCoordinates(oEvent);
 
       this._nOriginalX = coordinates.x ?? 0;
@@ -82,7 +85,7 @@ class DragListener extends EventEmitter {
       this._oDocument?.on('mousemove', this.onMouseMove);
       this._oDocument?.on('mouseup', this.onMouseUp);
 
-      this._timeout = window.setTimeout(this._startDrag, this._nDelay);
+      this._timeout = this._window.setTimeout(this._startDrag, this._nDelay);
     }
   }
 
@@ -112,7 +115,7 @@ class DragListener extends EventEmitter {
 
   onMouseUp(oEvent: DragListenerEvent) {
     if (this._timeout != null) {
-      clearTimeout(this._timeout);
+      this._window.clearTimeout(this._timeout);
       this._oDocument?.unbind('mousemove', this.onMouseMove);
       this._oDocument?.unbind('mouseup', this.onMouseUp);
       this._oDocument?.find('iframe')?.css('pointer-events', '');
@@ -135,13 +138,30 @@ class DragListener extends EventEmitter {
   }
 
   _startDrag() {
-    window.clearTimeout(this._timeout);
+    this._window.clearTimeout(this._timeout);
     this._bDragging = true;
     this._eBody?.addClass('lm_dragging');
     this._eElement?.addClass('lm_dragging');
     this._root?.childElementContainer.addClass('lm_dragging');
     this._oDocument?.find('iframe')?.css('pointer-events', 'none');
     this.emit('dragStart', this._nOriginalX, this._nOriginalY);
+  }
+
+  /**
+   * Listen on the element's own document and window, which may be a popout's.
+   * Elements can move to a popout's document after this listener is created,
+   * so this runs again on each mousedown.
+   */
+  private _updateOwnerDocument() {
+    const node = this._eElement?.[0] as HTMLElement | Window | undefined;
+    const ownerDocument =
+      node != null && 'document' in node
+        ? node.document
+        : getOwnerDocument(node);
+    this._oDocument = $(ownerDocument);
+    this._eBody = $(ownerDocument.body);
+    // A hidden main window throttles its timers, so use the element's window
+    this._window = ownerDocument.defaultView ?? window;
   }
 
   _getCoordinates(event: DragListenerEvent) {

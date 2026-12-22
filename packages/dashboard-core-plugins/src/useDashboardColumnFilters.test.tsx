@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { createMockStore, type RootState } from '@deephaven/redux';
 import { TestUtils } from '@deephaven/test-utils';
-import GoldenLayout, { EventHub, type Config } from '@deephaven/golden-layout';
+import { EventHub } from '@deephaven/golden-layout';
 import { type dh } from '@deephaven/jsapi-types';
 import { useDashboardColumnFilters } from './useDashboardColumnFilters';
 import {
@@ -13,7 +13,7 @@ import {
 } from './FilterEvents';
 
 const mockGoldenLayout = {
-  eventHub: new EventHub(new GoldenLayout({} as Config, undefined)),
+  eventHub: new EventHub(),
 };
 
 jest.mock('@deephaven/dashboard', () => ({

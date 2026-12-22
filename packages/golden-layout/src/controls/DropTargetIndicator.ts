@@ -6,8 +6,8 @@ export default class DropTargetIndicator {
 
   element = $(DropTargetIndicator._template);
 
-  constructor() {
-    $(document.body).append(this.element);
+  constructor(ownerDocument: Document = document) {
+    $(ownerDocument.body).append(this.element);
   }
 
   destroy() {

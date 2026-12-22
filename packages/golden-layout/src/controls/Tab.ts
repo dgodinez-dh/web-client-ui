@@ -1,4 +1,5 @@
 import $ from 'jquery';
+import { isElement } from '@deephaven/utils';
 import type { AbstractContentItem } from '../items';
 import { isComponent } from '../items';
 import type LayoutManager from '../LayoutManager';
@@ -219,7 +220,7 @@ export default class Tab {
     // nested tab's "lm_focusin" class and claim focus for itself.
     if (
       isComponent(this.contentItem) &&
-      event?.target instanceof Element &&
+      isElement(event?.target) &&
       this._isInNestedLayout(event.target)
     ) {
       return;
@@ -250,7 +251,7 @@ export default class Tab {
     if (
       isComponent(this.contentItem) &&
       !this.contentItem.container._contentElement[0].contains(
-        document.activeElement
+        this._layoutManager.ownerDocument.activeElement
       )
     ) {
       this.element.removeClass('lm_focusin');
@@ -360,7 +361,7 @@ export default class Tab {
     if (!isComponent(this.contentItem)) {
       return false;
     }
-    const active = document.activeElement;
+    const active = this._layoutManager.ownerDocument.activeElement;
     if (
       active == null ||
       !this.contentItem.container._contentElement[0].contains(active)

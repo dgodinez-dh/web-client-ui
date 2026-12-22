@@ -5,6 +5,11 @@
     "outDir": "dist/"
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.js", "src/**/*.jsx"],
-  "exclude": ["node_modules", "src/__tests__", "src/test-utils", "src/**/*.test.*"],
-  "references": [{ "path": "../components" }]
+  "exclude": [
+    "node_modules",
+    "src/__tests__",
+    "src/test-utils",
+    "src/**/*.test.*"
+  ],
+  "references": [{ "path": "../components" }, { "path": "../utils" }]
 }

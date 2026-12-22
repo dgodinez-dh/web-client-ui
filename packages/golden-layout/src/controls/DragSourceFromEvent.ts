@@ -14,7 +14,7 @@ import DragProxy from './DragProxy';
  * @param event used to get the starting position
  */
 export default class DragSourceFromEvent {
-  private _element? = $(window) as unknown as JQuery<HTMLElement>; // we need something to listen for mousemoves against
+  private _element?: JQuery<HTMLElement>; // we need something to listen for mousemoves against
   private _itemConfig?: ItemConfig | (() => ItemConfig);
   private _layoutManager?: LayoutManager;
   private _dragListener?: DragListener;
@@ -24,6 +24,9 @@ export default class DragSourceFromEvent {
     layoutManager: LayoutManager,
     event: DragListenerEvent
   ) {
+    this._element = $(
+      layoutManager.ownerWindow
+    ) as unknown as JQuery<HTMLElement>;
     this._itemConfig = itemConfig;
     this._layoutManager = layoutManager;
 

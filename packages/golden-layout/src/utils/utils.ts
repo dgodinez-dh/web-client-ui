@@ -1,33 +1,15 @@
 import $ from 'jquery';
 import { nanoid } from 'nanoid';
 
-export function getHashValue(key: string) {
-  var matches = location.hash.match(new RegExp(key + '=([^&]*)'));
-  return matches ? matches[1] : null;
-}
-
-export function getQueryStringParam(param: string) {
-  if (window.location.hash) {
-    return getHashValue(param);
-  } else if (!window.location.search) {
-    return null;
-  }
-
-  var keyValuePairs = window.location.search.substr(1).split('&'),
-    params: Record<string, string> = {},
-    pair,
-    i;
-
-  for (i = 0; i < keyValuePairs.length; i++) {
-    pair = keyValuePairs[i].split('=');
-    params[pair[0]] = pair[1];
-  }
-
-  return params[param] || null;
-}
-
-export function animFrame(fn: (time?: number) => void) {
-  return window.requestAnimationFrame(fn);
+/**
+ * Request an animation frame from the window the layout is in. A hidden
+ * window throttles its frames, so popout layouts must not use the main window's.
+ * @param fn Callback for the frame
+ * @param win Window to request the frame from
+ * @returns The request ID
+ */
+export function animFrame(fn: (time?: number) => void, win: Window = window) {
+  return win.requestAnimationFrame(fn);
 }
 
 export function removeFromArray<T>(item: T, array: T[]) {

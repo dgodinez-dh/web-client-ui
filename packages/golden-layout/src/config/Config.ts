@@ -10,7 +10,6 @@ export type Config = {
   labels: Labels;
   content: ItemConfig[];
   maximisedItemId?: string;
-  openPopouts?: PopoutConfig[];
 };
 
 /**
@@ -24,21 +23,6 @@ export type PartialConfig = {
   labels?: Partial<Labels>;
   content?: ItemConfig[];
   maximisedItemId?: string;
-  openPopouts?: PopoutConfig[];
-};
-
-export type PopoutConfig = Config & {
-  parentId: string;
-  indexInParent: number;
-  dimensions: Dimensions & {
-    width: number;
-
-    height: number;
-
-    left: number;
-
-    top: number;
-  };
 };
 
 export interface Settings {
@@ -69,26 +53,10 @@ export interface Settings {
   selectionEnabled: boolean;
 
   /**
-   * Decides what will be opened in a new window if the user clicks the popout icon. If true the entire stack will
-   * be transferred to the new window, if false only the active component will be opened.
+   * Decides what the popout icon pops out. If true the entire stack, if false only the active component.
    * Default: false
    */
   popoutWholeStack: boolean;
-
-  /**
-   * Specifies if an error is thrown when a popout is blocked by the browser (e.g. by opening it programmatically).
-   * If false, the popout call will fail silently.
-   * Default: true
-   */
-  blockedPopoutsThrowError: boolean;
-
-  /**
-   * Specifies if all popouts should be closed when the page that created them is closed. Popouts don't have a
-   * strong dependency on their parent and can exist on their own, but can be quite annoying to close by hand. In
-   * addition, any changes made to popouts won't be stored after the parent is closed.
-   * Default: true
-   */
-  closePopoutsOnUnload: boolean;
 
   /**
    * Specifies if the popout icon should be displayed in the header-bar.
@@ -195,20 +163,15 @@ export interface Labels {
   tabNextLabel: string;
 
   tabPreviousLabel: string;
-
-  popin: string;
 }
 
 export const defaultConfig: Config = Object.freeze({
-  openPopouts: [],
   settings: {
     hasHeaders: true,
     constrainDragToContainer: true,
     reorderEnabled: true,
     selectionEnabled: false,
     popoutWholeStack: false,
-    blockedPopoutsThrowError: true,
-    closePopoutsOnUnload: true,
     showPopoutIcon: true,
     showMaximiseIcon: true,
     showCloseIcon: true,
@@ -231,7 +194,6 @@ export const defaultConfig: Config = Object.freeze({
     maximise: 'Maximize',
     minimise: 'Minimize',
     popout: 'Open in new window',
-    popin: 'Pop in',
     tabDropdown: 'Additional tabs',
     tabNextLabel: 'Next',
     tabPreviousLabel: 'Previous',

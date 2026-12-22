@@ -1,4 +1,5 @@
 import $ from 'jquery';
+import { isHTMLElement } from '@deephaven/utils';
 import { StackItemHeaderConfig } from '../config';
 import type { AbstractContentItem, Stack } from '../items';
 import type LayoutManager from '../LayoutManager';
@@ -259,7 +260,7 @@ export default class Header extends EventEmitter {
   _handleWheelEvent(event: WheelEvent) {
     const target = event.currentTarget;
 
-    if (!(target instanceof HTMLElement)) {
+    if (!isHTMLElement(target)) {
       return;
     }
 
@@ -298,7 +299,7 @@ export default class Header extends EventEmitter {
   // when an item is dropped remove listeners and cancel animation
   _handleItemDropped() {
     this.isDraggingTab = false;
-    window.cancelAnimationFrame(this.rAF ?? -1);
+    this.layoutManager.ownerWindow.cancelAnimationFrame(this.rAF ?? -1);
     this.rAF = null;
     this.controlsContainer.off('mouseenter', this._handleNextMouseEnter);
     this.controlsContainer.off('mouseleave', this._handleNextMouseLeave);
@@ -326,13 +327,13 @@ export default class Header extends EventEmitter {
   }
 
   _handleNextMouseLeave() {
-    window.cancelAnimationFrame(this.rAF ?? -1);
+    this.layoutManager.ownerWindow.cancelAnimationFrame(this.rAF ?? -1);
     this.rAF = null;
     this.controlsContainer.off('mouseleave', this._handleNextMouseLeave);
   }
 
   _handlePreviousMouseLeave() {
-    window.cancelAnimationFrame(this.rAF ?? -1);
+    this.layoutManager.ownerWindow.cancelAnimationFrame(this.rAF ?? -1);
     this.rAF = null;
     this.tabPreviousButton.off('mouseleave', this._handlePreviousMouseLeave);
   }
@@ -397,23 +398,25 @@ export default class Header extends EventEmitter {
   // cancel it when mouse up happens anywhere
   _handleScrollButtonMouseDown(direction: 'right' | 'left') {
     // closure so that scrollLeft is value at end of timer, and not start of timer
-    this.holdTimer = window.setTimeout(() => {
+    const { ownerWindow } = this.layoutManager;
+    this.holdTimer = ownerWindow.setTimeout(() => {
       this._handleScrollRepeat(
         direction,
         this.tabsContainer.scrollLeft() ?? 0,
         100
       ); // kickstart deltaX to be faster
     }, this.CLICK_TIMEOUT);
-    window.addEventListener('mouseup', this._handleScrollButtonMouseUp);
+    ownerWindow.addEventListener('mouseup', this._handleScrollButtonMouseUp);
   }
 
   // cancel scroll repeat
   _handleScrollButtonMouseUp() {
-    clearTimeout(this.holdTimer ?? -1);
+    const { ownerWindow } = this.layoutManager;
+    ownerWindow.clearTimeout(this.holdTimer ?? -1);
     this.holdTimer = null;
-    cancelAnimationFrame(this.rAF ?? -1);
+    ownerWindow.cancelAnimationFrame(this.rAF ?? -1);
     this.rAF = null;
-    window.removeEventListener('mouseup', this._handleScrollButtonMouseUp);
+    ownerWindow.removeEventListener('mouseup', this._handleScrollButtonMouseUp);
   }
 
   // disables scroll arrow if at edge of scroll area
@@ -477,8 +480,9 @@ export default class Header extends EventEmitter {
     }
 
     // setup animation loop, scroll with acceleration
-    window.cancelAnimationFrame(this.rAF ?? -1);
-    this.rAF = window.requestAnimationFrame((timestamp: number) => {
+    const { ownerWindow } = this.layoutManager;
+    ownerWindow.cancelAnimationFrame(this.rAF ?? -1);
+    this.rAF = ownerWindow.requestAnimationFrame((timestamp: number) => {
       var startTime = prevTimestamp || timestamp;
       var deltaTime = timestamp - startTime;
       var newDeltaX =
@@ -519,7 +523,10 @@ export default class Header extends EventEmitter {
     this._detachWheelListener();
     this._handleItemDropped();
 
-    $(document).off('mouseup', this._hideAdditionalTabsDropdown);
+    $(this.layoutManager.ownerDocument).off(
+      'mousedown',
+      this._hideAdditionalTabsDropdown
+    );
     this.tabDropdownSearch.off('input', this._handleFilterInput);
     this.tabDropdownSearch.off('keydown', this._handleFilterKeydown);
 
@@ -632,7 +639,7 @@ export default class Header extends EventEmitter {
 
     // move it to be absolutely positioned in document root
     // as header has overflow hidden, and we need to escape that
-    $(document.body).append(this.tabDropdownContainer);
+    $(this.layoutManager.ownerDocument.body).append(this.tabDropdownContainer);
 
     // show the dropdown
     this.tabDropdownContainer.show();
@@ -650,7 +657,10 @@ export default class Header extends EventEmitter {
       .eq(this.dropdownKeyIndex)
       .addClass('lm_keyboard_active');
 
-    $(document).on('mousedown', this._hideAdditionalTabsDropdown);
+    $(this.layoutManager.ownerDocument).on(
+      'mousedown',
+      this._hideAdditionalTabsDropdown
+    );
     this._updateAdditionalTabsDropdown();
   }
 
@@ -782,7 +792,10 @@ export default class Header extends EventEmitter {
     // remove the current tab list
     this.tabDropdownContainer.find('.lm_tabs').remove();
 
-    $(document).off('mousedown', this._hideAdditionalTabsDropdown);
+    $(this.layoutManager.ownerDocument).off(
+      'mousedown',
+      this._hideAdditionalTabsDropdown
+    );
   }
 
   /**
@@ -798,8 +811,8 @@ export default class Header extends EventEmitter {
     if (scrollHeight === 0) return; // height can be zero if called on a hidden or empty list
 
     const list_rect = this.tabDropdownContainer[0].getBoundingClientRect();
-    const windowHeight = $(window).height() ?? 0;
-    const windowWidth = $(window).width() ?? 0;
+    const windowHeight = $(this.layoutManager.ownerWindow).height() ?? 0;
+    const windowWidth = $(this.layoutManager.ownerWindow).width() ?? 0;
 
     // position relative to the dropdown button
     if (!this.tabDropdownButton) return;

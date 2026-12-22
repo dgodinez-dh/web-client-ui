@@ -344,29 +344,3 @@
     left: 0;
   }
 }
-
-/* If a specific Pane is Popped Out, so move it to a different Browser Window, Icon to restore original position is: */
-.lm_popin {
-  width: 20px;
-  height: 20px;
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  z-index: 9999;
-
-  > * {
-    width: 100%;
-    height: 100%;
-    position: absolute;
-    top: 0;
-    left: 0;
-  }
-
-  > .lm_bg {
-    z-index: 10;
-  }
-
-  > .lm_icon {
-    z-index: 20;
-  }
-}

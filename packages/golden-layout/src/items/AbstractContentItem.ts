@@ -3,6 +3,7 @@ import { ConfigurationError } from '../errors';
 import { itemDefaultConfig } from '../config';
 import type { ItemConfig } from '../config';
 import type LayoutManager from '../LayoutManager';
+import type { PopoutRequestedEvent } from '../LayoutManager';
 import type Tab from '../controls/Tab';
 import type Stack from './Stack';
 import type Component from './Component';
@@ -284,13 +285,12 @@ export default abstract class AbstractContentItem extends EventEmitter {
   }
 
   /**
-   * Removes the component from the layout and creates a new
-   * browser window with the component and its children inside
+   * Requests that the app pops this item out into a new window, by emitting
+   * `popoutRequested` on the layout manager
    */
-  popout() {
-    var browserPopout = this.layoutManager.createPopout(this);
-    this.emitBubblingEvent('stateChanged');
-    return browserPopout;
+  popout(): void {
+    const event: PopoutRequestedEvent = { contentItem: this };
+    this.layoutManager.emit('popoutRequested', event);
   }
 
   /**
@@ -629,7 +629,10 @@ export default abstract class AbstractContentItem extends EventEmitter {
     } else {
       if (this._pendingEventPropagations[name] == null) {
         this._pendingEventPropagations[name] = event;
-        animFrame(this._propagateEventToLayoutManager.bind(this, name));
+        animFrame(
+          this._propagateEventToLayoutManager.bind(this, name),
+          this.layoutManager.ownerWindow
+        );
       }
     }
   }

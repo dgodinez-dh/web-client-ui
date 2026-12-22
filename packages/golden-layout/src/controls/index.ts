@@ -1,4 +1,3 @@
-export { default as BrowserPopout } from './BrowserPopout';
 export { default as DragProxy } from './DragProxy';
 export { default as DragSource } from './DragSource';
 export { default as DragSourceFromEvent } from './DragSourceFromEvent';

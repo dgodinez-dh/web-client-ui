@@ -1,5 +1,6 @@
 import $ from 'jquery';
 import React from 'react';
+import { getOwnerDocument, getOwnerWindow } from '@deephaven/utils';
 import lm from './base';
 import {
   ColumnItemConfig,
@@ -18,7 +19,6 @@ import type {
 } from './config';
 import type { ItemContainer } from './container';
 import {
-  BrowserPopout,
   DragSource,
   DragSourceFromEvent,
   DropTargetIndicator,
@@ -39,9 +39,7 @@ import {
   EventEmitter,
   EventHub,
   ReactComponentHandler,
-  getQueryStringParam,
   getUniqueId,
-  stripTags,
 } from './utils';
 import { DragListenerEvent } from './utils/DragListener';
 
@@ -59,6 +57,13 @@ export type ComponentFunction = (
   container: ItemContainer,
   state?: unknown
 ) => void;
+
+type RegisteredComponent =
+  | ComponentConstructor
+  | ComponentConstructor<ReactComponentConfig>
+  | ComponentFunction
+  | React.Component
+  | React.ComponentType;
 
 /**
  * Item configuration types that are supported inside of `createContentItem` to
@@ -85,8 +90,32 @@ const LAYOUT_ITEM_CONFIG_TYPES = [
   'component',
 ] as const satisfies Readonly<LayoutItemConfig['type'][]>;
 
+export type LayoutManagerOptions = {
+  /**
+   * Event hub to share with another layout, such as one in a popout window,
+   * so components in either layout can communicate.
+   */
+  eventHub?: EventHub;
+
+  /** Layout to look up components in when they aren't registered with this one */
+  parentLayoutManager?: LayoutManager;
+};
+
+/**
+ * Emitted as `popoutRequested` when an item is popped out, for the app to open
+ * the window
+ */
+export type PopoutRequestedEvent = {
+  contentItem: AbstractContentItem;
+  /** Screen position and size for the new window */
+  bounds?: { left: number; top: number; width: number; height: number };
+};
+
 /**
  * The main class that will be exposed as GoldenLayout.
+ *
+ * Emits `popoutRequested` with a `PopoutRequestedEvent` when an item is popped
+ * out.
  *
  * @param config
  * @param container Can be a jQuery selector string or a Dom element. Defaults to body
@@ -135,12 +164,7 @@ export class LayoutManager extends EventEmitter {
   private _resizeTimeoutId: number | undefined;
 
   private _components: {
-    [name: string]:
-      | ComponentConstructor
-      | ComponentConstructor<ReactComponentConfig>
-      | ComponentFunction
-      | React.Component
-      | React.ComponentType;
+    [name: string]: RegisteredComponent;
   } = { 'lm-react-component': ReactComponentHandler };
 
   private _fallbackComponent?:
@@ -149,8 +173,6 @@ export class LayoutManager extends EventEmitter {
   private _itemAreas: ItemArea[] = [];
   private _maximisedItem: AbstractContentItem | null = null;
   private _maximisePlaceholder = $('<div class="lm_maximise_place"></div>');
-  private _creationTimeoutPassed = false;
-  private _subWindowsCreated = false;
   private _dragSources: DragSource[] = [];
   private _updatingColumnsResponsive = false;
   private _firstLoad = true;
@@ -161,10 +183,11 @@ export class LayoutManager extends EventEmitter {
   width: number | null = null;
   height: number | null = null;
   root!: Root; // This will be created after init is called.
-  openPopouts: BrowserPopout[] = [];
   selectedItem: AbstractContentItem | null = null;
-  isSubWindow = false;
-  eventHub = new EventHub(this);
+  eventHub: EventHub;
+  private _parentLayoutManager?: LayoutManager;
+  /** Window the layout's DOM events are bound to */
+  private _eventWindow?: Window;
   config: Config;
   container: JQuery<HTMLElement>;
   private _originalContainer: JQuery<HTMLElement> | HTMLElement | undefined;
@@ -173,24 +196,33 @@ export class LayoutManager extends EventEmitter {
 
   constructor(
     config: PartialConfig,
-    container: JQuery<HTMLElement> | HTMLElement | undefined
+    container: JQuery<HTMLElement> | HTMLElement | undefined,
+    options: LayoutManagerOptions = {}
   ) {
     super();
 
     this._onResize = this._onResize.bind(this);
-    this._onUnload = this._onUnload.bind(this);
     this._windowBlur = this._windowBlur.bind(this);
     this._windowFocus = this._windowFocus.bind(this);
     this._windowKeydown = this._windowKeydown.bind(this);
+
+    this.eventHub = options.eventHub ?? new EventHub();
+    this._parentLayoutManager = options.parentLayoutManager;
 
     this.config = this._createConfig(config);
     this._originalContainer = container;
     this.container = this._getContainer();
     this._initialHeaderHeight = this.config.dimensions.headerHeight;
+  }
 
-    if (this.isSubWindow) {
-      $('body').css('visibility', 'hidden');
-    }
+  /** Document the layout is rendered in, which may be a popout window's */
+  get ownerDocument(): Document {
+    return getOwnerDocument(this.container[0]);
+  }
+
+  /** Window the layout is rendered in, which may be a popout window */
+  get ownerWindow(): Window {
+    return getOwnerWindow(this.container[0]);
   }
 
   /**
@@ -330,15 +362,6 @@ export class LayoutManager extends EventEmitter {
     }
 
     /*
-     * Retrieve config for subwindows
-     */
-    this._$reconcilePopoutWindows();
-    config.openPopouts = [];
-    for (let i = 0; i < this.openPopouts.length; i++) {
-      config.openPopouts.push(this.openPopouts[i].toConfig());
-    }
-
-    /*
      * Add maximised item
      */
     config.maximisedItemId = this._maximisedItem ? '__glMaximised' : undefined;
@@ -346,11 +369,14 @@ export class LayoutManager extends EventEmitter {
   }
 
   /**
-   * Returns a previously registered component
+   * Returns a previously registered component, or one registered with the
+   * parent layout
    * @param name The name used
    */
-  getComponent(name: string) {
-    return this._components[name];
+  getComponent(name: string): RegisteredComponent | undefined {
+    return (
+      this._components[name] ?? this._parentLayoutManager?.getComponent(name)
+    );
   }
 
   /**
@@ -360,8 +386,14 @@ export class LayoutManager extends EventEmitter {
    *
    * @returns {Function}
    */
-  getFallbackComponent() {
-    return this._fallbackComponent;
+  getFallbackComponent():
+    | ComponentConstructor
+    | React.ForwardRefExoticComponent<any>
+    | undefined {
+    return (
+      this._fallbackComponent ??
+      this._parentLayoutManager?.getFallbackComponent()
+    );
   }
 
   /**
@@ -374,40 +406,16 @@ export class LayoutManager extends EventEmitter {
    */
   init() {
     /**
-     * Create the popout windows straight away. If popouts are blocked
-     * an error is thrown on the same 'thread' rather than a timeout and can
-     * be caught. This also prevents any further initilisation from taking place.
-     */
-    if (this._subWindowsCreated === false) {
-      this._createSubWindows();
-      this._subWindowsCreated = true;
-    }
-
-    /**
      * If the document isn't ready yet, wait for it.
      */
-    if (document.readyState === 'loading' || document.body === null) {
-      $(document).ready(this.init.bind(this));
+    const { ownerDocument } = this;
+    if (ownerDocument.readyState === 'loading' || ownerDocument.body === null) {
+      $(ownerDocument).ready(this.init.bind(this));
       return;
-    }
-
-    /**
-     * If this is a subwindow, wait a few milliseconds for the original
-     * page's js calls to be executed, then replace the bodies content
-     * with GoldenLayout
-     */
-    if (this.isSubWindow === true && this._creationTimeoutPassed === false) {
-      setTimeout(this.init.bind(this), 7);
-      this._creationTimeoutPassed = true;
-      return;
-    }
-
-    if (this.isSubWindow === true) {
-      this._adjustToWindowMode();
     }
 
     this._setContainer();
-    this.dropTargetIndicator = new DropTargetIndicator();
+    this.dropTargetIndicator = new DropTargetIndicator(this.ownerDocument);
     this.updateSize();
     this._create(this.config);
     this._bindEvents();
@@ -509,16 +517,16 @@ export class LayoutManager extends EventEmitter {
     }
     // Listeners get the last state changes while the layout can still save them
     this.root._flushEventPropagationsToLayoutManager();
-    this._onUnload();
-    $(window).off('resize', this._onResize);
-    $(window).off('pagehide beforeunload', this._onUnload);
-    $(window).off('blur.lm').off('focus.lm');
-    $(window).off('keydown', this._windowKeydown);
+    if (this._eventWindow != null) {
+      $(this._eventWindow).off('resize', this._onResize);
+      $(this._eventWindow).off('blur.lm').off('focus.lm');
+      $(this._eventWindow).off('keydown', this._windowKeydown);
+      this._eventWindow = undefined;
+    }
     this.root.callDownwards('_$destroy', [], true);
     this.root.contentItems = [];
     this.tabDropPlaceholder.remove();
     this.dropTargetIndicator?.destroy();
-    this.eventHub.destroy();
 
     this._dragSources.forEach(function (dragSource) {
       dragSource._dragListener.destroy();
@@ -595,9 +603,7 @@ export class LayoutManager extends EventEmitter {
       // and it's not already within a stack
       !(parent instanceof Stack) &&
       // and we have a parent
-      !!parent &&
-      // and it's not the topmost item in a new window
-      !(this.isSubWindow === true && parent instanceof Root)
+      !!parent
     ) {
       config = {
         type: 'stack',
@@ -622,113 +628,6 @@ export class LayoutManager extends EventEmitter {
     }
 
     return new Component(this, config, parent);
-  }
-
-  /**
-	 * Creates a popout window with the specified content and dimensions
-	 *
-	 * @param configOrContentItem
-	 * @param dimensions A map with width, height, left and top
-	 * @param parentId the id of the element this item will be appended to
-	 *                             when popIn is called
-	 * @param indexInParent The position of this item within its parent element
-
-	 * @returns Created popout
-	 */
-  createPopout(
-    configOrContentItem: ItemConfig | AbstractContentItem | ItemConfig[],
-    dimensions?: { width: number; height: number; left: number; top: number },
-    parentId?: string,
-    indexInParent?: number
-  ): BrowserPopout | undefined {
-    let config = configOrContentItem;
-    let configArray: ItemConfig[] = [];
-    const isItem = configOrContentItem instanceof AbstractContentItem;
-    const self = this;
-
-    if (isItem) {
-      configArray = this.toConfig(configOrContentItem).content;
-      parentId = getUniqueId();
-
-      /**
-       * If the item is the only component within a stack or for some
-       * other reason the only child of its parent the parent will be destroyed
-       * when the child is removed.
-       *
-       * In order to support this we move up the tree until we find something
-       * that will remain after the item is being popped out
-       */
-      let parent = configOrContentItem.parent;
-      let child = configOrContentItem;
-      while (parent?.contentItems.length === 1 && !parent.isRoot) {
-        child = parent;
-        parent = parent.parent;
-      }
-
-      parent?.addId(parentId);
-      if (indexInParent == undefined || Number.isNaN(indexInParent)) {
-        indexInParent = parent?.contentItems.indexOf(child);
-      }
-    } else {
-      if (!(configOrContentItem instanceof Array)) {
-        configArray = [configOrContentItem];
-      } else {
-        configArray = configOrContentItem;
-      }
-    }
-
-    if (!dimensions && isItem) {
-      const windowLeft = window.screenX || window.screenLeft;
-      const windowTop = window.screenY || window.screenTop;
-      const offset = configOrContentItem.element.offset() ?? {
-        left: 0,
-        top: 0,
-      };
-
-      dimensions = {
-        left: windowLeft + offset.left,
-        top: windowTop + offset.top,
-        width: configOrContentItem.element.width() ?? 0,
-        height: configOrContentItem.element.height() ?? 0,
-      };
-    }
-
-    if (!dimensions && !isItem) {
-      dimensions = {
-        left: window.screenX || window.screenLeft + 20,
-        top: window.screenY || window.screenTop + 20,
-        width: 500,
-        height: 309,
-      };
-    }
-
-    if (isItem) {
-      configOrContentItem.remove();
-    }
-
-    if (!dimensions || !parentId || indexInParent === undefined) {
-      return;
-    }
-
-    const browserPopout = new BrowserPopout(
-      configArray,
-      dimensions,
-      parentId,
-      indexInParent,
-      this
-    );
-
-    browserPopout.on('initialised', function () {
-      self.emit('windowOpened', browserPopout);
-    });
-
-    browserPopout.on('closed', function () {
-      self._$reconcilePopoutWindows();
-    });
-
-    this.openPopouts.push(browserPopout);
-
-    return browserPopout;
   }
 
   /**
@@ -836,22 +735,6 @@ export class LayoutManager extends EventEmitter {
     this._maximisedItem = null;
     contentItem.emit('minimised');
     this.emit('stateChanged');
-  }
-
-  /**
-   * This method is used to get around sandboxed iframe restrictions.
-   * If 'allow-top-navigation' is not specified in the iframe's 'sandbox' attribute
-   * (as is the case with codepens) the parent window is forbidden from calling certain
-   * methods on the child, such as window.close() or setting document.location.href.
-   *
-   * This prevented GoldenLayout popouts from popping in in codepens. The fix is to call
-   * _$closeWindow on the child window's gl instance which (after a timeout to disconnect
-   * the invoking method from the close call) closes itself.
-   */
-  _$closeWindow() {
-    window.setTimeout(function () {
-      window.close();
-    }, 1);
   }
 
   _$getArea(x: number, y: number) {
@@ -993,28 +876,6 @@ export class LayoutManager extends EventEmitter {
     }
   }
 
-  /**
-   * Iterates through the array of open popout windows and removes the ones
-   * that are effectively closed. This is necessary due to the lack of reliably
-   * listening for window.close / unload events in a cross browser compatible fashion.
-   */
-  _$reconcilePopoutWindows() {
-    const openPopouts: BrowserPopout[] = [];
-
-    for (let i = 0; i < this.openPopouts.length; i++) {
-      if (this.openPopouts[i].getWindow()?.closed === false) {
-        openPopouts.push(this.openPopouts[i]);
-      } else {
-        this.emit('windowClosed', this.openPopouts[i]);
-      }
-    }
-
-    if (this.openPopouts.length !== openPopouts.length) {
-      this.emit('stateChanged');
-      this.openPopouts = openPopouts;
-    }
-  }
-
   /***************************
    * PRIVATE
    ***************************/
@@ -1045,12 +906,12 @@ export class LayoutManager extends EventEmitter {
    * Binds to DOM/BOM events on init
    */
   _bindEvents() {
+    const eventWindow = this.ownerWindow;
+    this._eventWindow = eventWindow;
     if (this._isFullPage) {
-      $(window).resize(this._onResize);
+      $(eventWindow).resize(this._onResize);
     }
-    // pagehide replaces unload, which browsers are deprecating and Chrome blocks by default
-    $(window)
-      .on('pagehide beforeunload', this._onUnload)
+    $(eventWindow)
       .on('blur.lm', this._windowBlur)
       .on('focus.lm', this._windowFocus)
       .on('keydown', this._windowKeydown);
@@ -1077,7 +938,7 @@ export class LayoutManager extends EventEmitter {
    */
   _windowKeydown(e: JQuery.KeyDownEvent) {
     if (e.key === 'Escape' && this._maximisedItem !== null) {
-      const active = document.activeElement;
+      const active = this.ownerDocument.activeElement;
       if (
         active &&
         (active.tagName === 'INPUT' ||
@@ -1096,8 +957,12 @@ export class LayoutManager extends EventEmitter {
    * Debounces resize events
    */
   _onResize() {
-    clearTimeout(this._resizeTimeoutId);
-    this._resizeTimeoutId = window.setTimeout(this.updateSize.bind(this), 100);
+    const { ownerWindow } = this;
+    ownerWindow.clearTimeout(this._resizeTimeoutId);
+    this._resizeTimeoutId = ownerWindow.setTimeout(
+      this.updateSize.bind(this),
+      100
+    );
   }
 
   /**
@@ -1109,15 +974,6 @@ export class LayoutManager extends EventEmitter {
    * @returns config
    */
   _createConfig(inputConfig: PartialConfig): Config {
-    var windowConfigKey = getQueryStringParam('gl-window');
-
-    if (windowConfigKey) {
-      this.isSubWindow = true;
-      inputConfig = JSON.parse(localStorage.getItem(windowConfigKey) || '{}');
-      inputConfig = unminifyConfig(inputConfig);
-      localStorage.removeItem(windowConfigKey);
-    }
-
     // Merge with defaults - after this, config has all required fields
     const config: Config = $.extend(true, {}, defaultConfig, inputConfig);
 
@@ -1140,70 +996,6 @@ export class LayoutManager extends EventEmitter {
     }
 
     return config;
-  }
-
-  /**
-   * This is executed when GoldenLayout detects that it is run
-   * within a previously opened popout window.
-   */
-  _adjustToWindowMode() {
-    var popInButton = $(
-      '<div class="lm_popin" title="' +
-        this.config.labels.popin +
-        '">' +
-        '<div class="lm_icon"></div>' +
-        '<div class="lm_bg"></div>' +
-        '</div>'
-    );
-
-    popInButton.click(() => {
-      this.emit('popIn');
-    });
-
-    document.title = stripTags(this.config.content[0].title ?? '');
-
-    $('head').append($('body link, body style, template, .gl_keep'));
-
-    this.container = $('body')
-      .html('')
-      .css('visibility', 'visible')
-      .append(popInButton);
-
-    /*
-     * This seems a bit pointless, but actually causes a reflow/re-evaluation getting around
-     * slickgrid's "Cannot find stylesheet." bug in chrome
-     */
-    var x = document.body.offsetHeight; // jshint ignore:line
-
-    /*
-     * Expose this instance on the window object
-     * to allow the opening window to interact with
-     * it
-     */
-    (
-      window as Window & typeof globalThis & { __glInstance: LayoutManager }
-    ).__glInstance = this;
-  }
-
-  /**
-   * Creates Subwindows (if there are any). Throws an error
-   * if popouts are blocked.
-   */
-  _createSubWindows() {
-    if (!this.config.openPopouts) {
-      return;
-    }
-
-    for (let i = 0; i < this.config.openPopouts.length; i++) {
-      const popout = this.config.openPopouts[i];
-
-      this.createPopout(
-        popout.content,
-        popout.dimensions,
-        popout.parentId,
-        popout.indexInParent
-      );
-    }
   }
 
   _getContainer() {
@@ -1270,18 +1062,6 @@ export class LayoutManager extends EventEmitter {
 
     if (config.maximisedItemId === '__glMaximised') {
       this.root.getItemsById(config.maximisedItemId)[0].toggleMaximise();
-    }
-  }
-
-  /**
-   * Called when the window is closed or the user navigates away
-   * from the page
-   */
-  _onUnload() {
-    if (this.config.settings.closePopoutsOnUnload === true) {
-      for (var i = 0; i < this.openPopouts.length; i++) {
-        this.openPopouts[i].close();
-      }
     }
   }
 
