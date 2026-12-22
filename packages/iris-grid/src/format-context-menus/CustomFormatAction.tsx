@@ -73,7 +73,7 @@ class CustomFormatAction extends Component<CustomFormatActionProps> {
       this.inputRef.current,
       'context-menu-container'
     );
-    if (parentContextMenu instanceof HTMLElement) {
+    if (DOMUtils.isHTMLElement(parentContextMenu)) {
       parentContextMenu.focus();
     }
   }

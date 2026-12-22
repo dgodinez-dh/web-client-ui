@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import classNames from 'classnames';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Button, ThemeExport } from '@deephaven/components';
+import { getOwnerWindow } from '@deephaven/utils';
 import {
   dhSquareFilled,
   vsCheck,
@@ -52,6 +53,7 @@ export default function VisibilityOrderingGroup(
 
   useEffect(
     function openColorInput() {
+      const ownerWindow = getOwnerWindow(colorInputRef.current);
       if (isColorInputOpen) {
         colorInputRef.current?.click();
         // Mostly for testing. Chrome seems to not give the hidden input focus
@@ -70,11 +72,11 @@ export default function VisibilityOrderingGroup(
          * Firefox seems to ignore the first click back into the window and emit no event
          * So opening a color picker when another is open requires 2 clicks in Firefox
          */
-        window.addEventListener('click', colorInputBlurHandler, true);
+        ownerWindow.addEventListener('click', colorInputBlurHandler, true);
       }
 
       return () =>
-        window.removeEventListener('click', colorInputBlurHandler, true);
+        ownerWindow.removeEventListener('click', colorInputBlurHandler, true);
     },
     [isColorInputOpen, colorInputBlurHandler]
   );

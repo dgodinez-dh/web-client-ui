@@ -17,7 +17,7 @@ module.exports = {
     },
     messages: {
       noDomInstanceof:
-        '`instanceof {{name}}` is false for objects from another window, such as a popout. Use isElement/isHTMLElement from @deephaven/utils, or check nodeType or the event type.',
+        '`instanceof {{name}}` is false for objects from another window, such as a popout. Use isElement/isHTMLElement/isCustomEvent/isMouseEvent from @deephaven/utils, or check nodeType or the event type.',
     },
     schema: [],
   },

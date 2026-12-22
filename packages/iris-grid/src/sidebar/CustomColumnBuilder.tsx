@@ -238,7 +238,7 @@ class CustomColumnBuilder extends Component<
   }
 
   handleDragEnd(result: DropResult): void {
-    DragUtils.stopDragging();
+    DragUtils.stopDragging(this.container);
 
     // if dropped outside the list
     if (!result.destination) {

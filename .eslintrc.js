@@ -13,6 +13,7 @@ const OPT_IN_POPOUT_PACKAGES = [
   'components',
   'filters',
   'grid',
+  'iris-grid',
   'jsapi-bootstrap',
   'plugin',
   'react-hooks',

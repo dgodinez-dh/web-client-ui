@@ -7,6 +7,7 @@ import {
   type Grid,
   type GridMouseEvent,
 } from '@deephaven/grid';
+import { isElement, isMouseEvent } from '@deephaven/utils';
 import type IrisGrid from '../IrisGrid';
 
 /**
@@ -56,8 +57,7 @@ class IrisGridColumnTooltipMouseHandler extends GridMouseHandler {
      * event.relatedTarget to window, but event.nativeEvent.relatedTarget is the popper.
      * It's possibly related to popper being rendered in a portal
      */
-    const { relatedTarget } =
-      event instanceof MouseEvent ? event : event.nativeEvent;
+    const { relatedTarget } = isMouseEvent(event) ? event : event.nativeEvent;
 
     const { tooltip } = this.irisGrid;
     if (!tooltip) {
@@ -68,7 +68,7 @@ class IrisGridColumnTooltipMouseHandler extends GridMouseHandler {
 
     if (
       popper &&
-      relatedTarget instanceof Element &&
+      isElement(relatedTarget) &&
       popper.element.contains(relatedTarget)
     ) {
       // Do not hide the popper if we moved the cursor from canvas to popper

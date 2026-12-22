@@ -12,6 +12,7 @@ import {
   Tooltip,
 } from '@deephaven/components';
 import { vsJson, vsListOrdered } from '@deephaven/icons';
+import { getOwnerDocument } from '@deephaven/utils';
 import './IrisGridCellOverflowModal.css';
 
 interface IrisGridCellOverflowModalProps {
@@ -117,7 +118,9 @@ export default function IrisGridCellOverflowModal({
       setHeight(contentHeight)
     );
     autoSetLineNumbers();
-    (document.activeElement as HTMLElement)?.blur();
+    (
+      getOwnerDocument(editor.getDomNode()).activeElement as HTMLElement
+    )?.blur();
   }
 
   if (!isOpen && !isOpened) {

@@ -12,7 +12,13 @@ import {
   type ModelIndex,
   type MoveOperation,
 } from '@deephaven/grid';
-import { TextUtils, assertNotNull, DbNameValidator } from '@deephaven/utils';
+import {
+  TextUtils,
+  assertNotNull,
+  DbNameValidator,
+  getOwnerDocument,
+  isHTMLElement,
+} from '@deephaven/utils';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   dhEye,
@@ -182,7 +188,7 @@ class VisibilityOrderingBuilderInner extends PureComponent<
     // When the name is changed or group deleted, we lose focus entirely which is indicated by
     // the focusout relatedTarget being null.
     this.wrapperRef.current.addEventListener('focusin', (e: FocusEvent) => {
-      if (e.target instanceof HTMLElement) {
+      if (isHTMLElement(e.target)) {
         const treeItem = e.target.closest('.tree-item') as HTMLElement | null;
         if (treeItem != null) {
           this.lastFocusedItemIndex =
@@ -217,7 +223,7 @@ class VisibilityOrderingBuilderInner extends PureComponent<
         const itemElement = this.list?.querySelector(
           `.item-wrapper[data-id="${itemName}"] .tree-item`
         );
-        if (itemElement instanceof HTMLElement) {
+        if (isHTMLElement(itemElement)) {
           itemElement.focus();
         } else {
           log.warn(`Could not focus item ${itemName} after scroll`);
@@ -231,16 +237,17 @@ class VisibilityOrderingBuilderInner extends PureComponent<
     // resulting in focus loss. Try to re-establish focus.
     // Cannot rely on focusout event for this because it doesn't fire when the focused element is deleted
     // (except in Chrome which is against the spec here).
+    const ownerDocument = getOwnerDocument(this.wrapperRef.current);
     if (
-      (document.activeElement === document.body ||
-        document.activeElement === document.documentElement) &&
+      (ownerDocument.activeElement === ownerDocument.body ||
+        ownerDocument.activeElement === ownerDocument.documentElement) &&
       this.lastFocusedItemIndex !== null
     ) {
       const itemToFocus = this.list?.querySelector(
         `.item-wrapper[data-index="${this.lastFocusedItemIndex}"] .tree-item`
       );
 
-      if (itemToFocus != null && itemToFocus instanceof HTMLElement) {
+      if (isHTMLElement(itemToFocus)) {
         itemToFocus.focus();
       } else {
         log.warn('Could not maintain focus');
@@ -650,7 +657,7 @@ class VisibilityOrderingBuilderInner extends PureComponent<
 
     // Click was triggered by an interactive element. Ignore select
     if (
-      event.target instanceof HTMLElement &&
+      isHTMLElement(event.target) &&
       (event.target.tagName === 'BUTTON' || event.target.tagName === 'INPUT')
     ) {
       return [];

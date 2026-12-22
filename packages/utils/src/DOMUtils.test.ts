@@ -8,6 +8,7 @@ import {
   isCustomEvent,
   isElement,
   isHTMLElement,
+  isMouseEvent,
   syncAnimationStartTime,
 } from './DOMUtils';
 
@@ -156,6 +157,27 @@ describe('cross-window helpers', () => {
       ['null', () => null, false],
     ])('returns the right result for %s', (_, getValue, expected) => {
       expect(isCustomEvent(getValue())).toBe(expected);
+    });
+  });
+
+  describe('isMouseEvent', () => {
+    it.each([
+      ['a MouseEvent', () => new MouseEvent('click'), true],
+      [
+        'a MouseEvent from another window',
+        () => new (popout as Window & typeof globalThis).MouseEvent('click'),
+        true,
+      ],
+      ['a WheelEvent', () => new WheelEvent('wheel'), true],
+      ['a KeyboardEvent', () => new KeyboardEvent('keydown'), false],
+      [
+        'a React synthetic event',
+        () => ({ nativeEvent: new MouseEvent('click') }),
+        false,
+      ],
+      ['null', () => null, false],
+    ])('returns the right result for %s', (_, getValue, expected) => {
+      expect(isMouseEvent(getValue())).toBe(expected);
     });
   });
 

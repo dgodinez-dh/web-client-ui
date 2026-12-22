@@ -34,6 +34,25 @@ export function isCustomEvent(value: unknown): value is CustomEvent {
   return Object.prototype.toString.call(value) === '[object CustomEvent]';
 }
 
+// The DOM event classes that extend MouseEvent
+const MOUSE_EVENT_TAGS = new Set([
+  '[object MouseEvent]',
+  '[object PointerEvent]',
+  '[object WheelEvent]',
+  '[object DragEvent]',
+]);
+
+/**
+ * Check if a value is a MouseEvent or a subclass of it. Unlike
+ * `instanceof MouseEvent`, this is true for events from any window, such as a
+ * popout window. False for React synthetic events.
+ * @param value Value to check
+ * @returns True if the value is a MouseEvent
+ */
+export function isMouseEvent(value: unknown): value is MouseEvent {
+  return MOUSE_EVENT_TAGS.has(Object.prototype.toString.call(value));
+}
+
 /**
  * Get the document a node belongs to, which differs from the global
  * `document` for nodes rendered into a popout window.
@@ -130,6 +149,7 @@ export default {
   getOwnerWindow,
   identityExtractHTMLElement,
   isCustomEvent,
+  isMouseEvent,
   isElement,
   isHTMLElement,
   syncAnimationStartTime,

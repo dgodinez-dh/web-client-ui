@@ -1,5 +1,5 @@
 import flatten from 'lodash.flatten';
-import { getOwnerDocument } from '@deephaven/utils';
+import { getOwnerDocument, getPopoutWindowService } from '@deephaven/utils';
 
 type Range = [number, number];
 
@@ -73,24 +73,30 @@ class DragUtils {
 
   /**
    * Disable pointer events on the page while dragging.
-   * @param node Node in the window being dragged in. Defaults to the main
-   * window.
+   * @param node Node in the window being dragged in. Defaults to the focused
+   * window, where the user is dragging.
    */
   static startDragging(node?: Node | null): void {
-    getOwnerDocument(node).documentElement.classList.add(
+    DragUtils.getDragDocument(node).documentElement.classList.add(
       'drag-pointer-events-none'
     );
   }
 
   /**
    * Re-enable pointer events disabled by `startDragging`.
-   * @param node Node in the window being dragged in. Defaults to the main
-   * window.
+   * @param node Node in the window being dragged in. Defaults to the focused
+   * window, where the user is dragging.
    */
   static stopDragging(node?: Node | null): void {
-    getOwnerDocument(node).documentElement.classList.remove(
+    DragUtils.getDragDocument(node).documentElement.classList.remove(
       'drag-pointer-events-none'
     );
+  }
+
+  private static getDragDocument(node?: Node | null): Document {
+    return node != null
+      ? getOwnerDocument(node)
+      : getPopoutWindowService().getFocusedWindow().document;
   }
 }
 

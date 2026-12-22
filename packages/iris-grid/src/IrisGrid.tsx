@@ -87,6 +87,7 @@ import {
   copyToClipboard,
   EMPTY_ARRAY,
   EMPTY_MAP,
+  getOwnerDocument,
   Pending,
   PromiseUtils,
   ValidationError,
@@ -3295,13 +3296,12 @@ class IrisGrid extends Component<IrisGridProps, IrisGridState> {
       throw new Error('Save already in progress');
     }
 
-    const containsGridCellInputField =
-      document?.activeElement?.classList.contains('grid-cell-input-field');
+    const { activeElement } = getOwnerDocument(this.gridWrapper);
+    const containsGridCellInputField = activeElement?.classList.contains(
+      'grid-cell-input-field'
+    );
     if (containsGridCellInputField != null && containsGridCellInputField) {
-      if (
-        document.activeElement != null &&
-        document.activeElement.classList.contains('error')
-      ) {
+      if (activeElement != null && activeElement.classList.contains('error')) {
         throw new ValidationError('Current input is invalid');
       }
 

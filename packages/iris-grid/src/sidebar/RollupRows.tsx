@@ -248,7 +248,7 @@ class RollupRows extends Component<RollupRowsProps, RollupRowsState> {
   handleDragStart(e: DragStart): void {
     log.debug('handleDragStart', e);
 
-    document.documentElement.classList.add('drag-pointer-events-none');
+    DragUtils.startDragging();
 
     this.setState({ dragSource: e.source });
   }
@@ -256,7 +256,7 @@ class RollupRows extends Component<RollupRowsProps, RollupRowsState> {
   handleDragEnd(e: DropResult): void {
     log.debug('handleDragEnd', e);
 
-    document.documentElement.classList.remove('drag-pointer-events-none');
+    DragUtils.stopDragging();
 
     this.setState({ dragSource: null });
 

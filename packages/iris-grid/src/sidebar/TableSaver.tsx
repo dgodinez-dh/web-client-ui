@@ -1,3 +1,4 @@
+/* eslint-disable @deephaven/no-global-document -- downloads start from the main window, which owns the download service worker */
 import { PureComponent } from 'react';
 import type { dh as DhType } from '@deephaven/jsapi-types';
 import Log from '@deephaven/log';

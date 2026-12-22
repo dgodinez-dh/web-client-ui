@@ -28,6 +28,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { getOwnerDocument, isMouseEvent } from '@deephaven/utils';
 import { getProjection } from './utilities';
 import type { FlattenedItem, SensorContext } from './types';
 import { sortableTreeKeyboardCoordinates } from './keyboardCoordinates';
@@ -85,7 +86,7 @@ function adjustToCursor(args: Parameters<Modifier>[0]): {
   if (
     adjustToCursor.offsetY == null &&
     args.activeNodeRect &&
-    args.activatorEvent instanceof PointerEvent
+    isMouseEvent(args.activatorEvent)
   ) {
     adjustToCursor.offsetY =
       Math.floor(
@@ -153,6 +154,8 @@ export default function SortableTreeDndContext<T>({
 }: Props<T>): JSX.Element {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [offsetLeft, setOffsetLeft] = useState(0);
+  // Document the drag happens in, which may be a popout window's
+  const [dragDocument, setDragDocument] = useState(() => getOwnerDocument());
 
   const activeItem =
     activeId != null ? items.find(({ id }) => id === activeId) : null;
@@ -201,7 +204,11 @@ export default function SortableTreeDndContext<T>({
       setActiveId(newActiveId as string);
       onDragStart?.(newActiveId as string, event);
 
-      document.body.style.setProperty('cursor', 'grabbing');
+      const ownerDocument = getOwnerDocument(
+        event.activatorEvent?.target as Node | null
+      );
+      setDragDocument(ownerDocument);
+      ownerDocument.body.style.setProperty('cursor', 'grabbing');
     },
     [onDragStart]
   );
@@ -214,8 +221,8 @@ export default function SortableTreeDndContext<T>({
     setActiveId(null);
     setOffsetLeft(0);
 
-    document.body.style.setProperty('cursor', '');
-  }, []);
+    dragDocument.body.style.setProperty('cursor', '');
+  }, [dragDocument]);
 
   const handleDragEnd = useCallback(
     ({ active, over }: DragEndEvent) => {
@@ -285,7 +292,7 @@ export default function SortableTreeDndContext<T>({
               />
             ) : null}
           </DragOverlay>,
-          document.body
+          dragDocument.body
         )}
       </SortableContext>
     </DndContext>

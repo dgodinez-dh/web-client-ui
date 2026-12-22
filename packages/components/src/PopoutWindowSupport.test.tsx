@@ -189,6 +189,25 @@ describe('DragUtils', () => {
       'drag-pointer-events-none'
     );
   });
+
+  it('defaults to the focused popout document without a node', () => {
+    getPopoutWindowService().registerWindow(popout);
+    jest.spyOn(document, 'hasFocus').mockReturnValue(false);
+    jest.spyOn(popout.document, 'hasFocus').mockReturnValue(true);
+
+    DragUtils.startDragging();
+    expect(popout.document.documentElement).toHaveClass(
+      'drag-pointer-events-none'
+    );
+    expect(document.documentElement).not.toHaveClass(
+      'drag-pointer-events-none'
+    );
+
+    DragUtils.stopDragging();
+    expect(popout.document.documentElement).not.toHaveClass(
+      'drag-pointer-events-none'
+    );
+  });
 });
 
 describe('ItemList', () => {

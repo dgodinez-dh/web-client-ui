@@ -17,6 +17,7 @@ import {
   type TypeValue as FilterTypeValue,
 } from '@deephaven/filters';
 import { Button, DateTimeInput, Select } from '@deephaven/components';
+import { getOwnerDocument } from '@deephaven/utils';
 import { TableUtils } from '@deephaven/jsapi-utils';
 import classNames from 'classnames';
 import './GotoRow.css';
@@ -135,15 +136,15 @@ const GotoRow = forwardRef<GotoRowElement, GotoRowProps>(
       },
     }));
     const selectInput = (): void => {
+      const { activeElement } = getOwnerDocument(
+        gotoRowInputRef.current ?? gotoValueInputRef.current
+      );
       // when row changes without focus (i.e. via context menu), re-select input
-      if (
-        isGotoRowActive &&
-        document.activeElement !== gotoRowInputRef.current
-      ) {
+      if (isGotoRowActive && activeElement !== gotoRowInputRef.current) {
         gotoRowInputRef.current?.select();
       } else if (
         !isGotoRowActive &&
-        document.activeElement !== gotoValueInputRef.current
+        activeElement !== gotoValueInputRef.current
       ) {
         gotoValueInputRef.current?.select();
       }
