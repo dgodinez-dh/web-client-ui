@@ -2,6 +2,33 @@ const buildPackageManifest = require('./packageManifest');
 
 const { packageNames, packageManifest } = buildPackageManifest();
 
+// Packages whose UI must work in popout windows. They use the element's own
+// document and window, not the global ones, which belong to the main window.
+// Add a package once it passes the @deephaven rules below. Once all the panel
+// packages are fixed, this will become an opt-out list of main-window-only
+// packages.
+const OPT_IN_POPOUT_PACKAGES = [
+  'app-utils',
+  'auth-plugins',
+  'filters',
+  'jsapi-bootstrap',
+  'plugin',
+];
+
+// Drawing code requests frames from the window it draws into
+const OPT_IN_POPOUT_DRAWING_PACKAGES = ['grid', 'chart'].filter(dir =>
+  OPT_IN_POPOUT_PACKAGES.includes(dir)
+);
+
+const toSourceFiles = dirs =>
+  dirs.map(dir => `packages/${dir}/src/**/*.@(ts|tsx)`);
+
+const NON_SOURCE_FILES = [
+  '**/*.test.@(ts|tsx)',
+  '**/*.stories.@(ts|tsx)',
+  '**/__mocks__/**',
+];
+
 module.exports = {
   root: true,
   extends: ['@deephaven/eslint-config'],
@@ -75,5 +102,28 @@ module.exports = {
         '@typescript-eslint/no-restricted-imports': 'off',
       },
     },
+    {
+      files: toSourceFiles(OPT_IN_POPOUT_PACKAGES),
+      excludedFiles: NON_SOURCE_FILES,
+      plugins: ['@deephaven'],
+      rules: {
+        '@deephaven/no-dom-instanceof': 'error',
+        '@deephaven/no-global-document': 'error',
+        '@deephaven/no-global-window-listener': 'error',
+      },
+    },
+    // ESLint rejects an override with no files
+    ...(OPT_IN_POPOUT_DRAWING_PACKAGES.length > 0
+      ? [
+          {
+            files: toSourceFiles(OPT_IN_POPOUT_DRAWING_PACKAGES),
+            excludedFiles: NON_SOURCE_FILES,
+            plugins: ['@deephaven'],
+            rules: {
+              '@deephaven/no-global-animation-frame': 'error',
+            },
+          },
+        ]
+      : []),
   ],
 };

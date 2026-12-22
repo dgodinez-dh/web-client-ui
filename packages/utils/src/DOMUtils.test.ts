@@ -1,11 +1,26 @@
 import { TestUtils } from '@deephaven/test-utils';
+import { assertNotNull } from './Asserts';
 import {
   getClosestByClassName,
+  getOwnerDocument,
+  getOwnerWindow,
   identityExtractHTMLElement,
+  isElement,
+  isHTMLElement,
   syncAnimationStartTime,
 } from './DOMUtils';
 
 const { createMockProxy } = TestUtils;
+
+function createPopoutWindow(): Window {
+  const iframe = document.createElement('iframe');
+  document.body.appendChild(iframe);
+  const win = iframe.contentWindow;
+  assertNotNull(win);
+  return win;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -73,6 +88,86 @@ describe('identityExtractHTMLElement', () => {
   it('should return given object if it is an HTMLElement', () => {
     const element = document.createElement('div');
     expect(identityExtractHTMLElement(element)).toBe(element);
+  });
+
+  it('should return an HTMLElement from another window', () => {
+    const element = createPopoutWindow().document.createElement('div');
+    expect(identityExtractHTMLElement(element)).toBe(element);
+    document.body.innerHTML = '';
+  });
+});
+
+describe('cross-window helpers', () => {
+  let popout: Window;
+
+  beforeEach(() => {
+    popout = createPopoutWindow();
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  describe('isElement', () => {
+    it.each([
+      ['an element', () => document.createElement('div'), true],
+      ['an element from another window', () => popout.document.body, true],
+      ['an SVG element', () => document.createElementNS(SVG_NS, 'svg'), true],
+      ['a text node', () => document.createTextNode('text'), false],
+      ['a document', () => document, false],
+      ['null', () => null, false],
+      ['a plain object', () => ({ nodeType: '1' }), false],
+    ])('returns the right result for %s', (_, getValue, expected) => {
+      expect(isElement(getValue())).toBe(expected);
+    });
+  });
+
+  describe('isHTMLElement', () => {
+    it.each([
+      ['an HTML element', () => document.createElement('div'), true],
+      [
+        'an HTML element from another window',
+        () => popout.document.createElement('button'),
+        true,
+      ],
+      ['an SVG element', () => document.createElementNS(SVG_NS, 'svg'), false],
+      ['a text node', () => document.createTextNode('text'), false],
+      ['undefined', () => undefined, false],
+    ])('returns the right result for %s', (_, getValue, expected) => {
+      expect(isHTMLElement(getValue())).toBe(expected);
+    });
+  });
+
+  describe('getOwnerDocument', () => {
+    it('returns the document of a node in another window', () => {
+      const node = popout.document.createElement('div');
+      expect(getOwnerDocument(node)).toBe(popout.document);
+    });
+
+    it('returns a document given itself', () => {
+      expect(getOwnerDocument(popout.document)).toBe(popout.document);
+    });
+
+    it('returns the global document without a node', () => {
+      expect(getOwnerDocument(null)).toBe(document);
+      expect(getOwnerDocument()).toBe(document);
+    });
+  });
+
+  describe('getOwnerWindow', () => {
+    it('returns the window of a node in another window', () => {
+      const node = popout.document.createElement('div');
+      expect(getOwnerWindow(node)).toBe(popout);
+    });
+
+    it('returns the global window without a node', () => {
+      expect(getOwnerWindow(null)).toBe(window);
+    });
+
+    it('returns the global window for a document without a window', () => {
+      const detached = document.implementation.createHTMLDocument();
+      expect(getOwnerWindow(detached.body)).toBe(window);
+    });
   });
 });
 

@@ -67,6 +67,7 @@
     "@deephaven/components": "file:../components",
     "@deephaven/console": "file:../console",
     "@deephaven/eslint-config": "file:../eslint-config",
+    "@deephaven/eslint-plugin": "file:../eslint-plugin",
     "@deephaven/file-explorer": "file:../file-explorer",
     "@deephaven/iris-grid": "file:../iris-grid",
     "@deephaven/log": "file:../log",

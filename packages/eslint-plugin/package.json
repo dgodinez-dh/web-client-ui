@@ -1,0 +1,22 @@
+{
+  "name": "@deephaven/eslint-plugin",
+  "version": "1.35.0",
+  "description": "Deephaven ESLint rules",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/deephaven/web-client-ui.git",
+    "directory": "packages/eslint-plugin"
+  },
+  "license": "Apache-2.0",
+  "main": "src/index.js",
+  "files": [
+    "src",
+    "!src/**/*.test.js"
+  ],
+  "peerDependencies": {
+    "eslint": "^8.29.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

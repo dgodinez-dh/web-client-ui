@@ -1,3 +1,57 @@
+const XHTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+
+/**
+ * Check if a value is a DOM element. Unlike `instanceof Element`, this is
+ * true for elements from any window, such as a popout window.
+ * @param value Value to check
+ * @returns True if the value is an element
+ */
+export function isElement(value: unknown): value is Element {
+  return (
+    value != null &&
+    typeof value === 'object' &&
+    (value as Node).nodeType === Node.ELEMENT_NODE
+  );
+}
+
+/**
+ * Check if a value is an HTML element. Unlike `instanceof HTMLElement`, this
+ * is true for elements from any window, such as a popout window.
+ * @param value Value to check
+ * @returns True if the value is an HTML element
+ */
+export function isHTMLElement(value: unknown): value is HTMLElement {
+  return isElement(value) && value.namespaceURI === XHTML_NAMESPACE;
+}
+
+/**
+ * Get the document a node belongs to, which differs from the global
+ * `document` for nodes rendered into a popout window.
+ * @param node Node to get the document of
+ * @returns The node's document, the node itself if it is a document, or the
+ * global document if no node is given
+ */
+export function getOwnerDocument(node?: Node | null): Document {
+  if (node == null) {
+    return document;
+  }
+  if (node.nodeType === Node.DOCUMENT_NODE) {
+    return node as Document;
+  }
+  return node.ownerDocument ?? document;
+}
+
+/**
+ * Get the window a node belongs to, which differs from the global `window`
+ * for nodes rendered into a popout window.
+ * @param node Node to get the window of
+ * @returns The node's window, or the global window if no node is given or
+ * its document has no window
+ */
+export function getOwnerWindow(node?: Node | null): Window {
+  return getOwnerDocument(node).defaultView ?? window;
+}
+
 /**
  * Find the first element that matches the given className
  * by testing the element itself and traversing up
@@ -25,7 +79,7 @@ export function getClosestByClassName(
 export function identityExtractHTMLElement<T>(
   maybeHTMLElement: T
 ): HTMLElement | null {
-  return maybeHTMLElement instanceof HTMLElement ? maybeHTMLElement : null;
+  return isHTMLElement(maybeHTMLElement) ? maybeHTMLElement : null;
 }
 
 /**
@@ -56,6 +110,10 @@ export function syncAnimationStartTime(
 
 export default {
   getClosestByClassName,
+  getOwnerDocument,
+  getOwnerWindow,
   identityExtractHTMLElement,
+  isElement,
+  isHTMLElement,
   syncAnimationStartTime,
 };
