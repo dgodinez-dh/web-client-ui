@@ -1,8 +1,11 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { DragDropContext, Droppable } from '@hello-pangea/dnd';
-import { ErrorBoundary } from '@deephaven/components';
+import {
+  DragDropContext,
+  Droppable,
+  ErrorBoundary,
+} from '@deephaven/components';
 import { MonacoUtils } from '@deephaven/console';
 import CustomColumnInput, {
   type CustomColumnInputProps,
@@ -29,7 +32,7 @@ function Input({
   return (
     <div>
       <DragDropContext onDragEnd={jest.fn()}>
-        <Droppable droppableId="test-droppable">
+        <Droppable droppableId="test-droppable" draggableIds={[eventKey]}>
           {() => (
             <CustomColumnInput
               eventKey={eventKey}

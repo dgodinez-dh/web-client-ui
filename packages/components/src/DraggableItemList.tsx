@@ -1,14 +1,10 @@
 import React, { PureComponent } from 'react';
 import classNames from 'classnames';
 import memoize from 'memoizee';
-import {
-  Draggable,
-  Droppable,
-  type DraggableChildrenFn,
-} from '@hello-pangea/dnd';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { vsGripper } from '@deephaven/icons';
 import { RangeUtils, type Range } from '@deephaven/utils';
+import { Draggable, Droppable } from './dnd';
 import ItemList, {
   type RenderItemProps,
   type DefaultListItem,
@@ -33,8 +29,6 @@ type DraggableItemListProps<T> = Omit<
   className: string;
   draggingItemClassName: string;
   isDropDisabled: boolean;
-  // Whether to include the droppable provided.placeholder in the DOM
-  hasPlaceholder: boolean;
   // Whether to allow dragging items from this list
   isDragDisabled: boolean;
   // Highlight the list as a drop target, e.g. while a drag is in progress
@@ -59,10 +53,7 @@ type DraggableItemListState = {
 
 /**
  * Show a draggable item list. It _must_ be used within a `DragDropContext`.
- * This implementation uses @hello-pangea/dnd for handling dragging and dropping of items.
- * We use ItemList to handle selection for multi drag and drop (not built in to @hello-pangea/dnd).
- * One caveat with the use of @hello-pangea/dnd is that it doesn't allow a drag to be initiated while
- * using a modifier key: https://github.com/atlassian/@hello-pangea/dnd/issues/1678
+ * We use ItemList to handle selection for multi drag and drop.
  */
 class DraggableItemList<T> extends PureComponent<
   DraggableItemListProps<T>,
@@ -79,7 +70,6 @@ class DraggableItemList<T> extends PureComponent<
     isDeselectOnClick: true,
     isDoubleClickSelect: true,
     isDropDisabled: false,
-    hasPlaceholder: false,
     isDragDisabled: false,
     isMultiSelect: false,
     isStickyBottom: false,
@@ -212,16 +202,19 @@ class DraggableItemList<T> extends PureComponent<
         index={itemIndex}
         isDragDisabled={isDragDisabled}
       >
-        {provided => (
+        {(provided, snapshot) => (
           <div
-            role="menuitem"
-            className="draggable-item-list-item"
+            className={classNames('draggable-item-list-item', {
+              'is-dragging': snapshot.isDragging,
+            })}
             ref={provided.innerRef}
-            tabIndex={-1}
             // eslint-disable-next-line react/jsx-props-no-spreading
             {...provided.draggableProps}
             // eslint-disable-next-line react/jsx-props-no-spreading
             {...provided.dragHandleProps}
+            // ItemList manages focus, so items keep their menu role and aren't tab stops
+            role="menuitem"
+            tabIndex={-1}
           >
             {renderItem({
               item,
@@ -265,19 +258,25 @@ class DraggableItemList<T> extends PureComponent<
     { max: 1 }
   );
 
+  getCachedDraggableIds = memoize(
+    (draggablePrefix: string, itemCount: number): readonly string[] =>
+      Array.from({ length: itemCount }, (_, itemIndex) =>
+        DraggableItemList.getDraggableId(draggablePrefix, itemIndex)
+      ),
+    { max: 1 }
+  );
+
   getCachedRenderClone = memoize(
     (
       draggingItemClassName: string,
       items: readonly T[],
       offset: number,
       renderItem: DraggableRenderItemFn<T>
-    ): DraggableChildrenFn =>
+    ) =>
       // eslint-disable-next-line react/no-unstable-nested-components, react/display-name, react/function-component-definition
-      (provided, snapshot, rubric) => {
+      (draggableId: string, itemIndex: number): React.ReactNode => {
         // eslint-disable-next-line react/no-this-in-sfc
         const { selectedCount } = this.state;
-        const { draggableProps, dragHandleProps, innerRef } = provided;
-        const { index: itemIndex } = rubric.source;
         const item = items[itemIndex - offset];
         return (
           <div
@@ -285,11 +284,6 @@ class DraggableItemList<T> extends PureComponent<
               'draggable-item-list-dragging-item-container',
               draggingItemClassName
             )}
-            // eslint-disable-next-line react/jsx-props-no-spreading
-            {...draggableProps}
-            // eslint-disable-next-line react/jsx-props-no-spreading
-            {...dragHandleProps}
-            ref={innerRef}
           >
             <div
               className={classNames(
@@ -324,7 +318,6 @@ class DraggableItemList<T> extends PureComponent<
       isDragDisabled,
       isDropDisabled,
       isDropTarget,
-      hasPlaceholder,
       isMultiSelect,
       isStickyBottom,
       itemCount,
@@ -343,14 +336,13 @@ class DraggableItemList<T> extends PureComponent<
       <Droppable
         isDropDisabled={isDropDisabled}
         droppableId={droppableId}
-        mode="virtual"
+        draggableIds={this.getCachedDraggableIds(draggablePrefix, itemCount)}
         renderClone={this.getCachedRenderClone(
           draggingItemClassName,
           items,
           offset,
           renderItem
         )}
-        data-testid={dataTestId}
       >
         {(provided, snapshot) => (
           <div
@@ -364,8 +356,7 @@ class DraggableItemList<T> extends PureComponent<
             })}
             style={style}
             ref={provided.innerRef}
-            // eslint-disable-next-line react/jsx-props-no-spreading
-            {...provided.droppableProps}
+            data-testid={dataTestId}
           >
             <ItemList
               focusSelector=".draggable-item-list-item"
@@ -387,16 +378,12 @@ class DraggableItemList<T> extends PureComponent<
                 renderItem
               )}
               rowHeight={rowHeight}
-              // @hello-pangea/dnd can report isDraggingOver even when drop is
-              // disabled, so only highlight the list if drop is allowed
               scrollPaneClassName={classNames({
                 'dh-marching-ants':
-                  isDropTarget === true ||
-                  (snapshot.isDraggingOver && !isDropDisabled),
+                  isDropTarget === true || snapshot.isDraggingOver,
               })}
               selectedRanges={selectedRanges}
             />
-            {hasPlaceholder && provided.placeholder}
           </div>
         )}
       </Droppable>

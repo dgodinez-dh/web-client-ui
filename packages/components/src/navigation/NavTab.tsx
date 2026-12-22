@@ -1,8 +1,8 @@
 import React, { memo } from 'react';
 import classNames from 'classnames';
-import { Draggable } from '@hello-pangea/dnd';
 import { type IconDefinition, vsClose } from '@deephaven/icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { Draggable } from '../dnd';
 import type { NavTabItem } from './NavTabList';
 import Button from '../Button';
 import ContextActions from '../context-actions/ContextActions';

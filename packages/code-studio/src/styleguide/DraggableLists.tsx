@@ -1,15 +1,12 @@
 /* eslint no-console: "off" */
 import React, { Component } from 'react';
+import memoize from 'memoizee';
 import {
   DragDropContext,
   type DragStart,
-  type DragUpdate,
-  type DropResult,
-} from '@hello-pangea/dnd';
-import memoize from 'memoizee';
-import {
   DragUtils,
   DraggableItemList,
+  type DropResult,
   type Range,
 } from '@deephaven/components';
 import DraggableListInput from './DraggableListInput';
@@ -46,10 +43,6 @@ class DraggableLists extends Component<
 > {
   static handleDragStart(e: DragStart): void {
     console.log('handleDragStart', e);
-  }
-
-  static handleDragUpdate(e: DragUpdate): void {
-    console.log('handleDragUpdate', e);
   }
 
   constructor(props: Record<string, never>) {
@@ -99,7 +92,7 @@ class DraggableLists extends Component<
     const isSameList = sourceListIndex === destinationListIndex;
     let destinationIndex = destination.index;
     if (isSameList && source.index < destination.index) {
-      // @hello-pangea/dnd adjusts the index when dragging within a list already, however that only supports single selection
+      // Same-list drops give the index the dragged item ends up at, which only supports single selection
       // We need to change it back to the index we actually want it to drop at before adjusting for the removed source index, as
       // we adjust the index based on all the selected ranges, not just the source.index.
       destinationIndex += 1;
@@ -200,7 +193,6 @@ class DraggableLists extends Component<
         <div className="row">
           <DragDropContext
             onDragStart={DraggableLists.handleDragStart}
-            onDragUpdate={DraggableLists.handleDragUpdate}
             onDragEnd={this.handleDragEnd}
           >
             {DRAG_LIST_TITLES.map((title, i) => (

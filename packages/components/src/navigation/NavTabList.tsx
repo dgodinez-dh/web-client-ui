@@ -8,15 +8,11 @@ import React, {
 import { getOwnerWindow } from '@deephaven/utils';
 import classNames from 'classnames';
 import clamp from 'lodash.clamp';
-import {
-  DragDropContext,
-  Droppable,
-  type OnDragEndResponder,
-} from '@hello-pangea/dnd';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { type IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { vsChevronRight, vsChevronLeft, vsChevronDown } from '@deephaven/icons';
 import { useResizeObserver } from '@deephaven/react-hooks';
+import { DragDropContext, Droppable, type DropResult } from '../dnd';
 import DragUtils from '../DragUtils';
 import Button from '../Button';
 import NavTab from './NavTab';
@@ -218,8 +214,8 @@ function NavTabList({
   }, [tabs]);
   useResizeObserver(containerRef.current, handleResize);
 
-  const onDragEnd: OnDragEndResponder = useCallback(
-    result => {
+  const onDragEnd = useCallback(
+    (result: DropResult) => {
       DragUtils.stopDragging(containerRef.current);
 
       // dropped outside the list
@@ -439,6 +435,7 @@ function NavTabList({
 
   const activeTabRef = useRef<HTMLDivElement>(null);
   const activeTab = tabs.find(tab => tab.key === activeKey);
+  const tabKeys = useMemo(() => tabs.map(({ key }) => key), [tabs]);
   const navTabs = tabs.map((tab, index) => {
     const { key } = tab;
     const isActive = tab === activeTab;
@@ -505,6 +502,7 @@ function NavTabList({
       >
         <Droppable
           droppableId="droppable-tab-navigation"
+          draggableIds={tabKeys}
           direction="horizontal"
         >
           {(provided, snapshot) => (
@@ -516,8 +514,6 @@ function NavTabList({
                 containerRef.current = r;
                 provided.innerRef(r);
               }}
-              // eslint-disable-next-line react/jsx-props-no-spreading
-              {...provided.droppableProps}
               className={classNames('nav nav-tabs', {
                 dragging: snapshot.draggingFromThisWith,
                 'dh-marching-ants': snapshot.draggingFromThisWith,
@@ -526,7 +522,6 @@ function NavTabList({
               onScroll={handleScroll}
             >
               {navTabs}
-              {provided.placeholder}
             </div>
           )}
         </Droppable>

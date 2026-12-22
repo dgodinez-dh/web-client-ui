@@ -18,6 +18,7 @@ export { default as DebouncedSearchInput } from './DebouncedSearchInput';
 export * from './dialogs';
 export { default as DraggableItemList } from './DraggableItemList';
 export * from './DraggableItemList';
+export * from './dnd';
 export { default as DragUtils } from './DragUtils';
 export { default as EditableItemList } from './EditableItemList';
 export * from './ErrorBoundary';

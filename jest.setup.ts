@@ -13,10 +13,6 @@ if (!Number.isFinite(logLevel)) {
 }
 Log.setLogLevel(logLevel);
 
-// disable annoying dnd-react warnings
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-window['__@hello-pangea/dnd-disable-dev-warnings'] = true;
-
 // Define the matchMedia property so we can mock out monaco properly
 // https://jestjs.io/docs/manual-mocks#mocking-methods-which-are-not-implemented-in-jsdom
 // https://stackoverflow.com/questions/39830580/jest-test-fails-typeerror-window-matchmedia-is-not-a-function

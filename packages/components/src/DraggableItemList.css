@@ -75,6 +75,11 @@
       flex-grow: 1;
       flex-direction: row;
       outline: none;
+
+      /* Marks where the dragged item will drop, while its clone follows the pointer */
+      &.is-dragging {
+        opacity: 0.5;
+      }
     }
 
     .item-list-item-content {

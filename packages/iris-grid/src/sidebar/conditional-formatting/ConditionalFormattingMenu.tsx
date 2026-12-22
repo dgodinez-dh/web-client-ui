@@ -1,14 +1,16 @@
-import React, { useCallback } from 'react';
-import {
-  DragDropContext,
-  Draggable,
-  Droppable,
-  type DropResult,
-} from '@hello-pangea/dnd';
+import React, { useCallback, useMemo } from 'react';
 import classNames from 'classnames';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { dhNewCircleLargeFilled, vsGripper, vsTrash } from '@deephaven/icons';
-import { Button, DragUtils, Tooltip } from '@deephaven/components';
+import {
+  Button,
+  DragDropContext,
+  Draggable,
+  DragUtils,
+  Droppable,
+  type DropResult,
+  Tooltip,
+} from '@deephaven/components';
 import { TableUtils } from '@deephaven/jsapi-utils';
 import Log from '@deephaven/log';
 import './ConditionalFormattingMenu.css';
@@ -132,6 +134,11 @@ function ConditionalFormattingMenu(
     e.stopPropagation();
   }, []);
 
+  const ruleIds = useMemo(
+    () => rules.map((rule, index) => `${index}-${rule.type}`),
+    [rules]
+  );
+
   const handleDragEnd = useCallback(
     (result: DropResult) => {
       DragUtils.stopDragging();
@@ -160,12 +167,13 @@ function ConditionalFormattingMenu(
         onDragStart={() => DragUtils.startDragging()}
         onDragEnd={handleDragEnd}
       >
-        <Droppable droppableId="droppable-custom-columns">
+        <Droppable
+          droppableId="droppable-custom-columns"
+          draggableIds={ruleIds}
+        >
           {(provided, snapshot) => (
             <div
               ref={provided.innerRef}
-              // eslint-disable-next-line react/jsx-props-no-spreading
-              {...provided.droppableProps}
               className={classNames('droppable-container', {
                 dragging: snapshot.draggingFromThisWith,
               })}
@@ -175,9 +183,8 @@ function ConditionalFormattingMenu(
               )}
               {rules.map((rule, index) => (
                 <Draggable
-                  // eslint-disable-next-line react/no-array-index-key
-                  key={`${index}-${rule.type}`}
-                  draggableId={`${index}-${rule.type}`}
+                  key={ruleIds[index]}
+                  draggableId={ruleIds[index]}
                   index={index}
                   disableInteractiveElementBlocking
                 >
@@ -241,7 +248,6 @@ function ConditionalFormattingMenu(
                   }
                 </Draggable>
               ))}
-              {provided.placeholder}
             </div>
           )}
         </Droppable>

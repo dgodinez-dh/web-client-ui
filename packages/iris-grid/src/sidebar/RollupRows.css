@@ -113,8 +113,7 @@
 
         &:not(.is-dragging-from-this) {
           /*
-           * placeholder doesn't add height with current AutoSizer
-           * so add the height of the placeholder manually
+           * Add an empty row to drop at the end of the list
            * rowHeight variable assigned from JS
            */
           --placeholder-height: var(--row-height);

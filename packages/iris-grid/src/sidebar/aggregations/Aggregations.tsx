@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { DragDropContext, type DropResult } from '@hello-pangea/dnd';
 import classNames from 'classnames';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -10,6 +9,7 @@ import {
 } from '@deephaven/icons';
 import Log from '@deephaven/log';
 import {
+  DragDropContext,
   DraggableItemList,
   DragUtils,
   Option,
@@ -18,7 +18,11 @@ import {
   RadioGroup,
   Button,
 } from '@deephaven/components';
-import type { DraggableRenderItemProps, Range } from '@deephaven/components';
+import type {
+  DraggableRenderItemProps,
+  DropResult,
+  Range,
+} from '@deephaven/components';
 import { type ModelIndex } from '@deephaven/grid';
 import type { dh as DhType } from '@deephaven/jsapi-types';
 import AggregationOperation from './AggregationOperation';

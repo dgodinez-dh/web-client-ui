@@ -1,6 +1,6 @@
 import React from 'react';
-import { DragDropContext } from '@hello-pangea/dnd';
 import { render } from '@testing-library/react';
+import { DragDropContext } from './dnd';
 import DraggableItemList from './DraggableItemList';
 
 function makeDraggableItemList({

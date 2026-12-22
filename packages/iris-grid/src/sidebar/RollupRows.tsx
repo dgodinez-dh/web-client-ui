@@ -8,16 +8,14 @@ import React, {
 import classNames from 'classnames';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
+  Checkbox,
   DragDropContext,
   type DraggableLocation,
+  DraggableItemList,
   type DragStart,
+  DragUtils,
   Droppable,
   type DropResult,
-} from '@hello-pangea/dnd';
-import {
-  Checkbox,
-  DraggableItemList,
-  DragUtils,
   SearchInput,
   Tooltip,
   type Range,
@@ -284,7 +282,7 @@ class RollupRows extends Component<RollupRowsProps, RollupRowsState> {
     const isSameList = source.droppableId === GROUPED_LIST_ID;
     let destinationIndex = destination.index;
     if (isSameList && source.index < destination.index) {
-      // @hello-pangea/dnd adjusts the index when dragging within a list already, however that only supports single selection
+      // Same-list drops give the index the dragged item ends up at, which only supports single selection.
       // We need to change it back to the index we actually want it to drop at before adjusting for the removed source index, as
       // we adjust the index based on all the selected ranges, not just the source.index.
       destinationIndex += 1;
@@ -520,8 +518,6 @@ class RollupRows extends Component<RollupRowsProps, RollupRowsState> {
                       'is-dropping': snapshot.draggingOverWith,
                     })}
                     ref={provided.innerRef}
-                    // eslint-disable-next-line react/jsx-props-no-spreading
-                    {...provided.droppableProps}
                   >
                     To create a rollup, drag columns from the list below and
                     drop them into this area.
@@ -549,7 +545,6 @@ class RollupRows extends Component<RollupRowsProps, RollupRowsState> {
                   } as React.CSSProperties
                 }
                 isMultiSelect
-                hasPlaceholder
               />
             )}
           </div>

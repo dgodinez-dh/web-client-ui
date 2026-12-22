@@ -1,12 +1,7 @@
 import React, { useRef } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {
-  DragDropContext,
-  type DropResult,
-  Droppable,
-  type ResponderProvided,
-} from '@hello-pangea/dnd';
+import { DragDropContext, Droppable } from '../dnd';
 import NavTab from './NavTab';
 
 const mockOnClose = jest.fn();
@@ -21,16 +16,14 @@ const defaultProps = {
 
 function MakeNavTab() {
   const mockActiveTabRef = useRef<HTMLDivElement>(null);
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
-  const handleDragEnd = (e: DropResult, provided: ResponderProvided) => {};
   const props = {
     ...defaultProps,
     activeRef: mockActiveTabRef,
     onClose: mockOnClose,
   };
   return (
-    <DragDropContext onDragEnd={handleDragEnd}>
-      <Droppable droppableId="test-droppable-id">
+    <DragDropContext onDragEnd={jest.fn()}>
+      <Droppable droppableId="test-droppable-id" draggableIds={['TEST']}>
         {provided => (
           <div ref={provided.innerRef}>
             {/* eslint-disable-next-line react/jsx-props-no-spreading */}

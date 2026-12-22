@@ -2,9 +2,15 @@ import React, { Component, type ReactElement } from 'react';
 import classNames from 'classnames';
 import { nanoid } from 'nanoid';
 import memoize from 'memoize-one';
-import { DragDropContext, Droppable, type DropResult } from '@hello-pangea/dnd';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { Button, DragUtils, LoadingSpinner } from '@deephaven/components';
+import {
+  Button,
+  DragDropContext,
+  DragUtils,
+  Droppable,
+  type DropResult,
+  LoadingSpinner,
+} from '@deephaven/components';
 import { dhNewCircleLargeFilled, vsWarning, vsPass } from '@deephaven/icons';
 import { DbNameValidator, type EventT } from '@deephaven/utils';
 import CustomColumnInput from './CustomColumnInput';
@@ -98,6 +104,10 @@ class CustomColumnBuilder extends Component<
 
   getInputIndex = memoize((inputs: readonly Input[], key: string) =>
     inputs.findIndex(input => input.eventKey === key)
+  );
+
+  getInputKeys = memoize((inputs: readonly Input[]) =>
+    inputs.map(({ eventKey }) => eventKey)
   );
 
   resetErrorMessage(): void {
@@ -381,7 +391,7 @@ class CustomColumnBuilder extends Component<
 
   render(): JSX.Element {
     const { onCancel } = this.props;
-    const { errorMessage } = this.state;
+    const { errorMessage, inputs } = this.state;
     return (
       <div
         role="presentation"
@@ -397,19 +407,19 @@ class CustomColumnBuilder extends Component<
           onDragStart={() => DragUtils.startDragging(this.container)}
           onDragEnd={this.handleDragEnd}
         >
-          <Droppable droppableId="droppable-custom-columns">
+          <Droppable
+            droppableId="droppable-custom-columns"
+            draggableIds={this.getInputKeys(inputs)}
+          >
             {(provided, snapshot) => (
               <div
                 ref={provided.innerRef}
-                // eslint-disable-next-line react/jsx-props-no-spreading
-                {...provided.droppableProps}
                 className={classNames('droppable-container', {
                   dragging: snapshot.draggingFromThisWith,
                   'dh-marching-ants': snapshot.draggingFromThisWith,
                 })}
               >
                 {this.renderInputs()}
-                {provided.placeholder}
               </div>
             )}
           </Droppable>

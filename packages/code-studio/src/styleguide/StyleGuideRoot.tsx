@@ -19,11 +19,6 @@ export function StyleGuideRoot(): JSX.Element {
       )
     );
     MonacoUtils.init({ getWorker: () => new MonacoWorker() });
-
-    // disable annoying dnd-react warnings
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore
-    window['__@hello-pangea/dnd-disable-dev-warnings'] = true;
   }, []);
 
   return (

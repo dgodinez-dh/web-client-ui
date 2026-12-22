@@ -9,6 +9,8 @@ import { getPopoutWindowService } from '@deephaven/utils';
 import CardFlip from './CardFlip';
 import { ContextActions, ContextMenuRoot } from './context-actions';
 import ContextMenu from './context-actions/ContextMenu';
+import { DragDropContext } from './dnd';
+import DraggableItemList from './DraggableItemList';
 import DragUtils from './DragUtils';
 import ItemList from './ItemList';
 import LoadingSpinner from './LoadingSpinner';
@@ -206,6 +208,41 @@ describe('DragUtils', () => {
     DragUtils.stopDragging();
     expect(popout.document.documentElement).not.toHaveClass(
       'drag-pointer-events-none'
+    );
+  });
+});
+
+describe('DraggableItemList', () => {
+  it('drags in the popout and renders the dragged item there', () => {
+    const items = ['A', 'B', 'C'];
+    const onDragEnd = jest.fn();
+    // jsdom doesn't implement scrollIntoView, which dnd-kit calls on drag start
+    (popout as Window & typeof globalThis).Element.prototype.scrollIntoView =
+      jest.fn();
+
+    renderInPopout(
+      <DragDropContext onDragEnd={onDragEnd}>
+        <DraggableItemList itemCount={items.length} items={items} />
+      </DragDropContext>
+    );
+    const item = container.querySelector('.draggable-item-list-item');
+    if (item == null) throw new Error('item not found');
+
+    fireEvent.keyDown(item, { code: 'Space' });
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    expect(
+      popout.document.body.querySelector('.draggable-item-list-dragging-item')
+    ).not.toBeNull();
+    expect(
+      document.querySelector('.draggable-item-list-dragging-item')
+    ).toBeNull();
+
+    // The keyboard sensor listens on the popout window
+    fireEvent.keyDown(item, { code: 'Escape' });
+    expect(onDragEnd).toHaveBeenCalledWith(
+      expect.objectContaining({ destination: null })
     );
   });
 });
