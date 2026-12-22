@@ -10,6 +10,7 @@ const { packageNames, packageManifest } = buildPackageManifest();
 const OPT_IN_POPOUT_PACKAGES = [
   'app-utils',
   'auth-plugins',
+  'components',
   'filters',
   'jsapi-bootstrap',
   'plugin',

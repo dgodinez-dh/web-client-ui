@@ -9,7 +9,12 @@ import {
 } from 'react-window';
 import AutoSizer, { type Size } from 'react-virtualized-auto-sizer';
 import Log from '@deephaven/log';
-import { RangeUtils, type Range } from '@deephaven/utils';
+import {
+  getOwnerWindow,
+  isHTMLElement,
+  RangeUtils,
+  type Range,
+} from '@deephaven/utils';
 import ItemListItem from './ItemListItem';
 import { ContextActionUtils } from './context-actions';
 import './ItemList.css';
@@ -230,12 +235,15 @@ export class ItemList<T> extends PureComponent<
   }
 
   componentWillUnmount(): void {
-    window.removeEventListener('mouseup', this.handleWindowMouseUp);
+    this.stopListeningForMouseUp();
   }
 
   list: React.RefObject<List>;
 
   listContainer: React.RefObject<HTMLDivElement>;
+
+  /** Window listening for the end of a mouse drag, which may be a popout */
+  mouseUpWindow: Window | null = null;
 
   getItemSelected = memoize(
     (index: number, selectedRanges: readonly Range[]) =>
@@ -382,7 +390,7 @@ export class ItemList<T> extends PureComponent<
     this.setState({ focusIndex: itemIndex });
 
     const element = this.getElement(itemIndex);
-    if (element instanceof HTMLElement) {
+    if (isHTMLElement(element)) {
       element.focus();
     }
   }
@@ -432,7 +440,7 @@ export class ItemList<T> extends PureComponent<
     const { selectedRanges } = this.state;
 
     if (
-      e.target instanceof HTMLElement &&
+      isHTMLElement(e.target) &&
       ['button', 'select', 'input', 'textarea'].indexOf(
         e.target.tagName.toLowerCase()
       ) !== -1
@@ -458,7 +466,9 @@ export class ItemList<T> extends PureComponent<
       mouseY: e.clientY,
     });
 
-    window.addEventListener('mouseup', this.handleWindowMouseUp);
+    this.stopListeningForMouseUp();
+    this.mouseUpWindow = getOwnerWindow(this.listContainer.current);
+    this.mouseUpWindow.addEventListener('mouseup', this.handleWindowMouseUp);
 
     // Leave selection until mouse up, to allow for dragging behaviour
   }
@@ -468,7 +478,7 @@ export class ItemList<T> extends PureComponent<
     if (
       !e.relatedTarget ||
       (this.listContainer.current &&
-        e.relatedTarget instanceof HTMLElement &&
+        isHTMLElement(e.relatedTarget) &&
         !this.listContainer.current.contains(e.relatedTarget))
     ) {
       // Next focused element is outside of the ItemList
@@ -530,7 +540,7 @@ export class ItemList<T> extends PureComponent<
     const { mouseDownIndex, isDragging } = this.state;
 
     if (
-      e.target instanceof HTMLElement &&
+      isHTMLElement(e.target) &&
       ['button', 'select', 'input', 'textarea'].indexOf(
         e.target.tagName.toLowerCase()
       ) !== -1
@@ -568,7 +578,15 @@ export class ItemList<T> extends PureComponent<
 
   handleWindowMouseUp(): void {
     this.resetMouseState();
-    window.removeEventListener('mouseup', this.handleWindowMouseUp);
+    this.stopListeningForMouseUp();
+  }
+
+  stopListeningForMouseUp(): void {
+    this.mouseUpWindow?.removeEventListener(
+      'mouseup',
+      this.handleWindowMouseUp
+    );
+    this.mouseUpWindow = null;
   }
 
   handleKeyDown(e: React.KeyboardEvent): void {

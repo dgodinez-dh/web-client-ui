@@ -1,4 +1,5 @@
 import React, { PureComponent } from 'react';
+import { getPopoutWindowService, isHTMLElement } from '@deephaven/utils';
 import ContextActionUtils, {
   type ContextAction,
 } from '../context-actions/ContextActionUtils';
@@ -61,7 +62,9 @@ class Menu extends PureComponent<MenuProps, MenuState> {
     this.handleCloseMenu = this.handleCloseMenu.bind(this);
 
     this.container = React.createRef();
-    this.oldFocus = document.activeElement;
+    // The menu opens in the window the user is interacting with
+    this.oldFocus =
+      getPopoutWindowService().getFocusedWindow().document.activeElement;
     this.rAF = 0;
 
     const { options } = props;
@@ -195,7 +198,7 @@ class Menu extends PureComponent<MenuProps, MenuState> {
         this.setKeyboardIndex(newFocus);
       } else {
         this.closeMenu();
-        if (this.oldFocus instanceof HTMLElement) {
+        if (isHTMLElement(this.oldFocus)) {
           this.oldFocus.focus();
         }
       }

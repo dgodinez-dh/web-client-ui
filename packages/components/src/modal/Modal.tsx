@@ -7,7 +7,10 @@ import React, {
   useState,
 } from 'react';
 import ReactDOM from 'react-dom';
+// eslint-disable-next-line camelcase
+import { useUNSAFE_PortalContext } from 'react-aria';
 import { CSSTransition } from 'react-transition-group';
+import { getOwnerDocument, getOwnerWindow } from '@deephaven/utils';
 import ThemeExport from '../ThemeExport';
 import { SpectrumThemeProvider } from '../theme/SpectrumThemeProvider';
 
@@ -44,6 +47,9 @@ function Modal({
   const background = useRef<HTMLDivElement>(null);
   const backdropFade = useRef<HTMLDivElement>(null);
   const [backgroundClicked, setBackgroundClicked] = useState(false);
+  // The modal creates its portal element before it has any DOM to find its
+  // window from. Get the popout window's portal container from the portal context.
+  const { getContainer } = useUNSAFE_PortalContext();
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent): void => {
@@ -61,8 +67,9 @@ function Modal({
   useEffect(
     function addKeydownEventListener() {
       if (isOpen && keyboard) {
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
+        const ownerWindow = getOwnerWindow(element.current);
+        ownerWindow.addEventListener('keydown', handleKeyDown);
+        return () => ownerWindow.removeEventListener('keydown', handleKeyDown);
       }
     },
     [handleKeyDown, isOpen, keyboard]
@@ -87,18 +94,19 @@ function Modal({
   );
 
   if (isOpen && !element.current) {
-    element.current = document.createElement('div');
+    const ownerDocument = getOwnerDocument(getContainer?.());
+    element.current = ownerDocument.createElement('div');
     element.current.setAttribute(
       'style',
       'padding-right: 15px; display: block'
     );
     element.current.setAttribute('role', 'presentation');
-    document.body.appendChild(element.current);
+    ownerDocument.body.appendChild(element.current);
   }
 
   const onExited = (): void => {
     if (element.current) {
-      document.body.removeChild(element.current);
+      element.current.remove();
       element.current = undefined;
     }
   };

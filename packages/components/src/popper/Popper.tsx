@@ -21,6 +21,7 @@ import classNames from 'classnames';
 import { CSSTransition } from 'react-transition-group';
 import PopperJs, { type PopperOptions, type ReferenceObject } from 'popper.js';
 import { UNSAFE_PortalProvider } from 'react-aria';
+import { getOwnerDocument, isHTMLElement } from '@deephaven/utils';
 import ThemeExport from '../ThemeExport';
 import './Popper.css';
 import { SpectrumThemeProvider } from '../theme/SpectrumThemeProvider';
@@ -45,7 +46,7 @@ const KEEP_IN_PARENT_OPTIONS: PopperOptions = {
         }
 
         modified.styles.maxHeight = `${
-          document.documentElement.clientHeight -
+          getOwnerDocument(data.instance.popper).documentElement.clientHeight -
           data.offsets.popper.top -
           2 * options.padding // Double padding because there is top and bottom to account for
         }px`;
@@ -118,6 +119,9 @@ class Popper extends Component<PopperProps, PopperState> {
     this.handleEnter = this.handleEnter.bind(this);
     this.handleExit = this.handleExit.bind(this);
     this.handleBlur = this.handleBlur.bind(this);
+    // No node exists yet to find the owner document from. initPopper appends
+    // this to the owner document's body, which moves it into that document.
+    // eslint-disable-next-line @deephaven/no-global-document
     this.element = document.createElement('div');
     this.updateContainerClassName(props.containerClassName, props.isMaximized);
     this.container = React.createRef<HTMLDivElement>();
@@ -233,7 +237,7 @@ class Popper extends Component<PopperProps, PopperState> {
       },
     } satisfies PopperOptions;
 
-    document.body.appendChild(this.element);
+    getOwnerDocument(this.container.current).body.appendChild(this.element);
 
     let parent = this.getVisibleElement(this.container.current);
     if (parent == null) {
@@ -257,8 +261,8 @@ class Popper extends Component<PopperProps, PopperState> {
         const popperEl = this.element.querySelector(`.${POPPER_CLASS_NAME}`);
 
         if (
-          popperEl instanceof HTMLElement &&
-          !popperEl.contains(document.activeElement)
+          isHTMLElement(popperEl) &&
+          !popperEl.contains(getOwnerDocument(popperEl).activeElement)
         ) {
           popperEl.focus();
         }
@@ -283,10 +287,8 @@ class Popper extends Component<PopperProps, PopperState> {
 
     // If component is exiting and unmounted in
     // the same frame, destroy can be called twice.
-    // Check to make sure removeChild isn't called twice.
-    if (document.body.contains(this.element)) {
-      document.body.removeChild(this.element);
-    }
+    // parentNode is null once removed, so a second call is a no-op.
+    this.element.parentNode?.removeChild(this.element);
 
     if (updateState) {
       this.setState({ popper: null });
@@ -313,7 +315,7 @@ class Popper extends Component<PopperProps, PopperState> {
 
   handleBlur(e: React.FocusEvent): void {
     const { closeOnBlur, onBlur } = this.props;
-    if (!(e.relatedTarget instanceof HTMLElement)) {
+    if (!isHTMLElement(e.relatedTarget)) {
       return;
     }
     if (!this.element.contains(e.relatedTarget)) {

@@ -157,7 +157,7 @@ function ConditionalFormattingMenu(
   return (
     <div className="conditional-formatting-rules">
       <DragDropContext
-        onDragStart={DragUtils.startDragging}
+        onDragStart={() => DragUtils.startDragging()}
         onDragEnd={handleDragEnd}
       >
         <Droppable droppableId="droppable-custom-columns">

@@ -2,6 +2,7 @@ import React, { Component } from 'react';
 import { flushSync } from 'react-dom';
 import classNames from 'classnames';
 import Log from '@deephaven/log';
+import { getOwnerWindow } from '@deephaven/utils';
 import Popper, { type PopperOptions, type ReferenceObject } from './Popper';
 
 const log = Log.module('Tooltip');
@@ -129,6 +130,9 @@ class Tooltip extends Component<TooltipProps, TooltipState> {
 
   parent: HTMLElement | null;
 
+  /** Window the window listeners were added to, so they're removed from it */
+  listeningWindow: Window | null = null;
+
   // This is platform dependent of Node/DOM
   // Jest requires Node types
   timer: number | null;
@@ -156,15 +160,31 @@ class Tooltip extends Component<TooltipProps, TooltipState> {
   }
 
   startListeningWindow(): void {
-    window.addEventListener('mousemove', this.handleWindowMouseMove, true);
-    window.addEventListener('contextmenu', this.stopShowingTooltip, true);
-    window.addEventListener('wheel', this.handleWheel);
+    this.stopListeningWindow();
+    const ownerWindow = getOwnerWindow(this.container.current);
+    ownerWindow.addEventListener('mousemove', this.handleWindowMouseMove, true);
+    ownerWindow.addEventListener('contextmenu', this.stopShowingTooltip, true);
+    ownerWindow.addEventListener('wheel', this.handleWheel);
+    this.listeningWindow = ownerWindow;
   }
 
   stopListeningWindow(): void {
-    window.removeEventListener('mousemove', this.handleWindowMouseMove, true);
-    window.removeEventListener('contextmenu', this.stopShowingTooltip, true);
-    window.removeEventListener('wheel', this.handleWheel);
+    const ownerWindow = this.listeningWindow;
+    if (ownerWindow == null) {
+      return;
+    }
+    ownerWindow.removeEventListener(
+      'mousemove',
+      this.handleWindowMouseMove,
+      true
+    );
+    ownerWindow.removeEventListener(
+      'contextmenu',
+      this.stopShowingTooltip,
+      true
+    );
+    ownerWindow.removeEventListener('wheel', this.handleWheel);
+    this.listeningWindow = null;
   }
 
   handleMouseMove(): void {

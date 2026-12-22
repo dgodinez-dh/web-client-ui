@@ -1,5 +1,6 @@
 import React, { Component } from 'react';
 import classNames from 'classnames';
+import { getOwnerDocument } from '@deephaven/utils';
 import ContextMenu from './ContextMenu';
 import ContextActionUtils, { type MenuItem } from './ContextActionUtils';
 
@@ -80,7 +81,9 @@ class ContextMenuRoot extends Component<
       // Otherwise the instance of this menu may be reused
       // A new contextmenu event is triggered on the element at the location the user clicked on the blocking layer
       this.setState({ actions: null }, () => {
-        const element = document.elementFromPoint(left, top); // x y
+        const element = getOwnerDocument(
+          this.container.current
+        ).elementFromPoint(left, top); // x y
 
         const mouseEvent = new MouseEvent('contextmenu', {
           clientX: e.clientX,

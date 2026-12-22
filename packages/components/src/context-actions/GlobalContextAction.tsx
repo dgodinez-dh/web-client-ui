@@ -1,5 +1,6 @@
-import { Component } from 'react';
+import React, { Component } from 'react';
 import Log from '@deephaven/log';
+import { getOwnerDocument } from '@deephaven/utils';
 import ContextActionUtils from './ContextActionUtils';
 import type { ContextAction, ContextActionEvent } from './ContextActionUtils';
 
@@ -18,14 +19,22 @@ class GlobalContextAction extends Component<GlobalContextActionProps> {
   }
 
   componentDidMount(): void {
-    document.body.addEventListener('contextmenu', this.handleContextMenu);
-    document.body.addEventListener('keydown', this.handleKeyDown);
+    // Global within the window it renders in, which may be a popout window
+    this.body = getOwnerDocument(this.marker.current).body;
+    this.body.addEventListener('contextmenu', this.handleContextMenu);
+    this.body.addEventListener('keydown', this.handleKeyDown);
   }
 
   componentWillUnmount(): void {
-    document.body.removeEventListener('contextmenu', this.handleContextMenu);
-    document.body.removeEventListener('keydown', this.handleKeyDown);
+    this.body?.removeEventListener('contextmenu', this.handleContextMenu);
+    this.body?.removeEventListener('keydown', this.handleKeyDown);
   }
+
+  /** Rendered element used only to find which document this action is in */
+  marker = React.createRef<HTMLSpanElement>();
+
+  /** Body the listeners were added to, kept so they're removed from it */
+  body?: HTMLElement;
 
   handleContextMenu(evt: MouseEvent): void {
     const e = evt as ContextActionEvent;
@@ -67,8 +76,8 @@ class GlobalContextAction extends Component<GlobalContextActionProps> {
     }
   }
 
-  render(): null {
-    return null;
+  render(): JSX.Element {
+    return <span ref={this.marker} hidden />;
   }
 }
 

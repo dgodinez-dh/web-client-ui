@@ -5,6 +5,7 @@ import React, {
   useLayoutEffect,
   useRef,
 } from 'react';
+import { getOwnerDocument } from '@deephaven/utils';
 import './Stack.css';
 import { SlideTransition } from '../transitions';
 
@@ -175,7 +176,12 @@ export function Stack({
   const poppingViewId = poppingView?.id;
   useLayoutEffect(
     function moveFocusOffPoppingView() {
-      if (poppingViewRef.current?.contains(document.activeElement) === true) {
+      const poppingViewElement = poppingViewRef.current;
+      if (
+        poppingViewElement?.contains(
+          getOwnerDocument(poppingViewElement).activeElement
+        ) === true
+      ) {
         mainViewRef.current?.focus({ preventScroll: true });
       }
     },

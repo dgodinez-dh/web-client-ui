@@ -1,5 +1,6 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 /* eslint-disable react/display-name */
+/* eslint-disable @deephaven/no-global-document, @deephaven/no-global-window-listener -- login screen animation, main window only */
 
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import debounce from 'lodash.debounce';

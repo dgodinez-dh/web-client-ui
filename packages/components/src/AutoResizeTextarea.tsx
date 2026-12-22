@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import classNames from 'classnames';
+import { getOwnerDocument } from '@deephaven/utils';
 
 import './AutoResizeTextarea.css';
 
@@ -172,7 +173,8 @@ function AutoResizeTextarea({
   // trigger when just resizing).
   function handleMouseDown(): void {
     if (!element.current) return;
-    if (document.activeElement === element.current) return;
+    const { activeElement } = getOwnerDocument(element.current);
+    if (activeElement === element.current) return;
     element.current.focus();
   }
 

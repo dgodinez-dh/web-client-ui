@@ -1,5 +1,6 @@
 import React, { type ReactNode, useCallback, useEffect, useRef } from 'react';
 import classNames from 'classnames';
+import { getOwnerDocument } from '@deephaven/utils';
 import './CardFlip.css';
 
 type CardFlipProps = {
@@ -34,14 +35,18 @@ function CardFlip({
 
   const transitionStart = useCallback((event: TransitionEvent) => {
     if (event.target === event.currentTarget) {
-      document.body.classList.add('card-flip--is-flipping');
+      getOwnerDocument(event.currentTarget as Node).body.classList.add(
+        'card-flip--is-flipping'
+      );
     }
   }, []);
 
   const transitionEnd = useCallback(
     (event: React.TransitionEvent<HTMLDivElement>) => {
       if (event.target === event.currentTarget) {
-        document.body.classList.remove('card-flip--is-flipping');
+        getOwnerDocument(event.currentTarget).body.classList.remove(
+          'card-flip--is-flipping'
+        );
       }
     },
     []

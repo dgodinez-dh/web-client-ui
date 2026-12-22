@@ -1,3 +1,4 @@
+/* eslint-disable @deephaven/no-global-window-listener -- the theme comes from the main window's parent */
 import { useCallback, useEffect, useState } from 'react';
 import Log from '@deephaven/log';
 import { getWindowParent, type PostMessage } from '@deephaven/utils';

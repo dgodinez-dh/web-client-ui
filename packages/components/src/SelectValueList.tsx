@@ -2,6 +2,7 @@ import React, { PureComponent } from 'react';
 import './SelectValueList.css';
 import classNames from 'classnames';
 import memoize from 'memoizee';
+import { isHTMLElement } from '@deephaven/utils';
 import Checkbox from './Checkbox';
 
 export interface SelectItem<T> {
@@ -131,7 +132,7 @@ class SelectValueList<T> extends PureComponent<SelectValueListProps<T>> {
     if (
       !e.relatedTarget ||
       (this.list.current &&
-        e.relatedTarget instanceof HTMLElement &&
+        isHTMLElement(e.relatedTarget) &&
         !this.list.current.contains(e.relatedTarget))
     ) {
       // Next focused element is outside of the list

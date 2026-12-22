@@ -2,7 +2,7 @@ import React, { Component } from 'react';
 import { type PopperOptions } from 'popper.js';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { vsCheck, type IconDefinition } from '@deephaven/icons';
-import { TimeUtils } from '@deephaven/utils';
+import { isHTMLElement, TimeUtils } from '@deephaven/utils';
 import classNames from 'classnames';
 import TimeInput, { type TimeInputElement } from './TimeInput';
 import DropdownMenu from './menu-actions/DropdownMenu';
@@ -278,7 +278,7 @@ class CustomTimeSelect extends Component<
     const activeOption = this.menuContainer.current?.querySelector(
       '.cs-option-btn.keyboard-active'
     );
-    if (activeOption instanceof HTMLElement) {
+    if (isHTMLElement(activeOption)) {
       activeOption.focus();
     }
 
@@ -300,7 +300,7 @@ class CustomTimeSelect extends Component<
     const options = this.menuContainer.current?.querySelector('.cs-options');
     if (options && options.children != null) {
       const option = options.children.item(index);
-      if (option instanceof HTMLElement) {
+      if (isHTMLElement(option)) {
         option.focus();
       }
     }
@@ -370,13 +370,13 @@ class CustomTimeSelect extends Component<
     if (options && options.children != null) {
       const activeOption = options.children.item(index);
       if (
-        activeOption instanceof HTMLElement &&
+        isHTMLElement(activeOption) &&
         activeOption.offsetTop > CustomTimeSelect.DROP_DOWN_MENU_HEIGHT
       ) {
         options.scrollTop =
           activeOption.offsetTop - CustomTimeSelect.DROP_DOWN_MENU_HEIGHT;
       } else if (
-        (activeOption instanceof HTMLElement && activeOption.offsetTop < 0) ||
+        (isHTMLElement(activeOption) && activeOption.offsetTop < 0) ||
         index === 0
       ) {
         options.scrollTop = 0;

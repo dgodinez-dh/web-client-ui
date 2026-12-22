@@ -394,7 +394,7 @@ class CustomColumnBuilder extends Component<
       >
         <hr />
         <DragDropContext
-          onDragStart={DragUtils.startDragging}
+          onDragStart={() => DragUtils.startDragging(this.container)}
           onDragEnd={this.handleDragEnd}
         >
           <Droppable droppableId="droppable-custom-columns">

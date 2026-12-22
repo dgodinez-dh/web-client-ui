@@ -1,3 +1,4 @@
+/* eslint-disable @deephaven/no-global-document -- fonts load once for the main document at startup */
 import React, { createContext, useEffect, useState } from 'react';
 import '@fontsource/fira-mono/400.css';
 import '@fontsource/fira-mono/500.css';

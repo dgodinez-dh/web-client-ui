@@ -10,7 +10,11 @@ import ChevronDownMedium from '@spectrum-icons/ui/ChevronDownMedium';
 import AlertMedium from '@spectrum-icons/ui/AlertMedium';
 import { ProgressCircle } from '@adobe/react-spectrum';
 import cl from 'classnames';
-import { EMPTY_FUNCTION, ensureArray } from '@deephaven/utils';
+import {
+  EMPTY_FUNCTION,
+  ensureArray,
+  getOwnerDocument,
+} from '@deephaven/utils';
 import { useMergeRef } from '@deephaven/react-hooks';
 import { normalizeTooltipOptions, wrapItemChildren } from '../utils';
 import type { MenuTriggerAction } from '../comboBox';
@@ -321,7 +325,8 @@ function MultiSelectInner(
         // relatedTarget can be null when clicking non-focusable content.
         // Use rAF to check if focus moved back into the component.
         requestAnimationFrame(() => {
-          const active = document.activeElement as HTMLElement | null;
+          const { activeElement } = getOwnerDocument(triggerRef.current);
+          const active = activeElement as HTMLElement | null;
           if (
             active != null &&
             ((triggerRef.current != null &&

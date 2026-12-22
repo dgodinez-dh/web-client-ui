@@ -21,6 +21,7 @@ import memoize from 'memoizee';
 import classNames from 'classnames';
 import debounce from 'lodash.debounce';
 import { type PopperOptions } from 'popper.js';
+import { isElement } from '@deephaven/utils';
 import { Popper } from './popper';
 
 import './AutoCompleteInput.css';
@@ -342,7 +343,7 @@ class AutoCompleteInput extends Component<
     const { menuIsOpen } = this.state;
     if (
       menuIsOpen &&
-      event.relatedTarget instanceof Element &&
+      isElement(event.relatedTarget) &&
       this.popper.current !== null &&
       this.popper.current.element.contains(event.relatedTarget)
     ) {
@@ -355,7 +356,7 @@ class AutoCompleteInput extends Component<
     // if blur event is caused by focusing on the input or focus on options don't close menu
     if (
       event.relatedTarget === this.input.current ||
-      (event.relatedTarget instanceof Element &&
+      (isElement(event.relatedTarget) &&
         this.popper.current !== null &&
         this.popper.current.element.contains(event.relatedTarget))
     ) {

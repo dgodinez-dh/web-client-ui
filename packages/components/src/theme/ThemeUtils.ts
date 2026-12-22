@@ -1,3 +1,4 @@
+/* eslint-disable @deephaven/no-global-document -- the theme is defined on the main document; popouts copy it */
 import Log from '@deephaven/log';
 import {
   assertNotNull,

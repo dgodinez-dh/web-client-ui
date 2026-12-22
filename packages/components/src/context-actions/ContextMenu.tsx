@@ -1,7 +1,14 @@
 import React, { PureComponent } from 'react';
 import classNames from 'classnames';
 import Log from '@deephaven/log';
-import { PromiseUtils, type CancelablePromise } from '@deephaven/utils';
+import {
+  getOwnerDocument,
+  getOwnerWindow,
+  getPopoutWindowService,
+  isHTMLElement,
+  PromiseUtils,
+  type CancelablePromise,
+} from '@deephaven/utils';
 import ContextActionUtils, {
   type ContextAction,
   type ResolvableContextAction,
@@ -86,7 +93,9 @@ class ContextMenu extends PureComponent<ContextMenuProps, ContextMenuState> {
     this.handleWindowResize = this.handleWindowResize.bind(this);
 
     this.container = React.createRef();
-    this.oldFocus = document.activeElement;
+    // The menu opens in the window the user is interacting with
+    this.oldFocus =
+      getPopoutWindowService().getFocusedWindow().document.activeElement;
     this.activeSubMenuRef = React.createRef();
     this.subMenuTimer = 0;
     this.rAF = 0;
@@ -112,7 +121,8 @@ class ContextMenu extends PureComponent<ContextMenuProps, ContextMenuState> {
 
     this.verifyPosition();
 
-    window.addEventListener('resize', this.handleWindowResize);
+    this.ownerWindow = getOwnerWindow(this.container.current);
+    this.ownerWindow.addEventListener('resize', this.handleWindowResize);
 
     // rAF is needed to wait for a submenus popper to be created before
     // attempting to set focus, however on a quick mount/unmount when
@@ -148,7 +158,9 @@ class ContextMenu extends PureComponent<ContextMenuProps, ContextMenuState> {
 
       if (
         this.container.current == null ||
-        !this.container.current.contains(document.activeElement)
+        !this.container.current.contains(
+          getOwnerDocument(this.container.current).activeElement
+        )
       ) {
         this.container.current?.focus();
       }
@@ -159,11 +171,14 @@ class ContextMenu extends PureComponent<ContextMenuProps, ContextMenuState> {
 
   componentWillUnmount(): void {
     this.cancelPromises();
-    window.removeEventListener('resize', this.handleWindowResize);
+    this.ownerWindow?.removeEventListener('resize', this.handleWindowResize);
     cancelAnimationFrame(this.rAF);
   }
 
   container: React.RefObject<HTMLDivElement>;
+
+  /** Window the menu is rendered in, kept so listeners are removed from it */
+  ownerWindow?: Window;
 
   oldFocus: Element | null;
 
@@ -347,8 +362,9 @@ class ContextMenu extends PureComponent<ContextMenuProps, ContextMenuState> {
         width: 0,
         height: 0,
       };
+    const { innerHeight, innerWidth } = getOwnerWindow(this.container.current);
     const hasOverflow =
-      (this.container.current?.scrollHeight ?? 0) > window.innerHeight;
+      (this.container.current?.scrollHeight ?? 0) > innerHeight;
 
     if (height === 0 || width === 0) {
       // We don't have a height or width yet, don't bother doing anything
@@ -356,18 +372,18 @@ class ContextMenu extends PureComponent<ContextMenuProps, ContextMenuState> {
     }
 
     // does it fit below?
-    if (top + height > window.innerHeight) {
+    if (top + height > innerHeight) {
       // can it be flipped to above? include offset if submenu (defaults to 0 if not submenu)
       if (top - height - subMenuParentHeight > 0) {
         // flip like a native menu would
         top -= height - subMenuParentHeight;
       } else {
         // still doesnt fit? okay, position at bottom edge
-        top = window.innerHeight - height;
+        top = innerHeight - height;
       }
     }
 
-    if (left + width > window.innerWidth) {
+    if (left + width > innerWidth) {
       // less picky about left right positioning, just keep it going off to right
       left = left - width - subMenuParentWidth;
     }
@@ -460,7 +476,7 @@ class ContextMenu extends PureComponent<ContextMenuProps, ContextMenuState> {
         this.setKeyboardIndex(newFocus);
       } else {
         this.closeMenu();
-        if (this.oldFocus instanceof HTMLElement) {
+        if (isHTMLElement(this.oldFocus)) {
           this.oldFocus.focus();
         }
       }

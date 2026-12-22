@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { getOwnerWindow } from '@deephaven/utils';
 import classNames from 'classnames';
 import clamp from 'lodash.clamp';
 import {
@@ -219,7 +220,7 @@ function NavTabList({
 
   const onDragEnd: OnDragEndResponder = useCallback(
     result => {
-      DragUtils.stopDragging();
+      DragUtils.stopDragging(containerRef.current);
 
       // dropped outside the list
       if (!result.destination) {
@@ -251,6 +252,8 @@ function NavTabList({
     holdTimer?: number;
     rAF?: number;
     cancelClick: boolean;
+    /** Window listening for the mouse up, which may be a popout */
+    mouseUpWindow?: Window;
   }>({ cancelClick: false });
 
   const handleLeftClick = useCallback(() => {
@@ -357,11 +360,19 @@ function NavTabList({
       cancelAnimationFrame(rAF);
       continuousScrollRef.current.rAF = undefined;
     }
-    window.removeEventListener('mouseup', endContinuousScroll);
+    continuousScrollRef.current.mouseUpWindow?.removeEventListener(
+      'mouseup',
+      endContinuousScroll
+    );
+    continuousScrollRef.current.mouseUpWindow = undefined;
   }, []);
 
   useEffect(
-    () => () => window.removeEventListener('mouseup', endContinuousScroll),
+    () => () =>
+      continuousScrollRef.current.mouseUpWindow?.removeEventListener(
+        'mouseup',
+        endContinuousScroll
+      ),
     [endContinuousScroll]
   );
 
@@ -376,7 +387,9 @@ function NavTabList({
         );
       }
       continuousScrollRef.current.cancelClick = false;
-      window.addEventListener('mouseup', endContinuousScroll);
+      const mouseUpWindow = getOwnerWindow(containerRef.current);
+      mouseUpWindow.addEventListener('mouseup', endContinuousScroll);
+      continuousScrollRef.current.mouseUpWindow = mouseUpWindow;
     },
     [endContinuousScroll, handleMouseRepeat]
   );
@@ -487,7 +500,7 @@ function NavTabList({
         />
       )}
       <DragDropContext
-        onDragStart={DragUtils.startDragging}
+        onDragStart={() => DragUtils.startDragging(containerRef.current)}
         onDragEnd={onDragEnd}
       >
         <Droppable

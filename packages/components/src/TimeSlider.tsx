@@ -9,6 +9,8 @@ import React, {
   useEffect,
 } from 'react';
 import classNames from 'classnames';
+import { getOwnerWindow } from '@deephaven/utils';
+import DragUtils from './DragUtils';
 import TimeInput, {
   type SelectionSegment,
   type TimeInputElement,
@@ -375,27 +377,36 @@ function Handle(props: HandleProps): JSX.Element {
     [setTime, calculatePositionAsTime]
   );
 
+  // Window the handle is dragged in, which may be a popout
+  const dragWindowRef = useRef<Window | null>(null);
+
   const handleMouseUp = useCallback(
     ({ clientX }: MouseEvent) => {
       setTime(calculatePositionAsTime(clientX));
 
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-      document.documentElement.classList.remove('drag-pointer-events-none');
+      const dragWindow = dragWindowRef.current;
+      dragWindow?.removeEventListener('mousemove', handleMouseMove);
+      dragWindow?.removeEventListener('mouseup', handleMouseUp);
+      DragUtils.stopDragging(dragWindow?.document);
+      dragWindowRef.current = null;
     },
     [setTime, calculatePositionAsTime, handleMouseMove]
   );
 
   const startDragListening = useCallback(() => {
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-    document.documentElement.classList.add('drag-pointer-events-none');
-  }, [handleMouseMove, handleMouseUp]);
+    const dragWindow = getOwnerWindow(track.current);
+    dragWindow.addEventListener('mousemove', handleMouseMove);
+    dragWindow.addEventListener('mouseup', handleMouseUp);
+    DragUtils.startDragging(dragWindow.document);
+    dragWindowRef.current = dragWindow;
+  }, [handleMouseMove, handleMouseUp, track]);
 
   const stopDragListening = useCallback(() => {
-    window.removeEventListener('mousemove', handleMouseMove);
-    window.removeEventListener('mouseup', handleMouseUp);
-    document.documentElement.classList.remove('drag-pointer-events-none');
+    const dragWindow = dragWindowRef.current;
+    dragWindow?.removeEventListener('mousemove', handleMouseMove);
+    dragWindow?.removeEventListener('mouseup', handleMouseUp);
+    DragUtils.stopDragging(dragWindow?.document);
+    dragWindowRef.current = null;
   }, [handleMouseMove, handleMouseUp]);
 
   const handleMouseDown = useCallback(() => {
