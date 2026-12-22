@@ -1,3 +1,4 @@
+/* eslint-disable @deephaven/no-global-window-listener -- responses come from the main window's parent */
 import { nanoid } from 'nanoid';
 import Log from '@deephaven/log';
 import TimeoutError from './TimeoutError';

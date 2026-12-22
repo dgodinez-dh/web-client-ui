@@ -1,7 +1,14 @@
 // eslint-disable-next-line no-restricted-imports
 import type { SpectrumTextFieldProps } from '@adobe/react-spectrum';
-import { type KeyedItem } from '@deephaven/utils';
+import {
+  getOwnerDocument,
+  identityExtractHTMLElement,
+  type KeyedItem,
+} from '@deephaven/utils';
 import type { DOMRefValue } from '@react-types/shared';
+
+// Re-exported so existing imports from @deephaven/react-hooks keep working
+export { identityExtractHTMLElement };
 
 /**
  * Creates validation props for a Spectrum field. If `isValid` is true, returns
@@ -78,7 +85,8 @@ export function findSpectrumPopoverScrollArea<
   const trigger = maybeHTMLElement?.querySelector(triggerElementType);
   const popupId = trigger?.getAttribute('aria-controls');
 
-  const scrollArea = popupId == null ? null : document.getElementById(popupId);
+  const scrollArea =
+    popupId == null ? null : getOwnerDocument(trigger).getElementById(popupId);
 
   return scrollArea;
 }
@@ -114,14 +122,4 @@ export async function getPositionOfSelectedItem<
   }
 
   return itemHeight * i + topOffset;
-}
-
-/**
- * Returns the given object if it is an HTMLElement. Otherwise returns null.
- * @param maybeHTMLElement
- */
-export function identityExtractHTMLElement<T>(
-  maybeHTMLElement: T
-): HTMLElement | null {
-  return maybeHTMLElement instanceof HTMLElement ? maybeHTMLElement : null;
 }

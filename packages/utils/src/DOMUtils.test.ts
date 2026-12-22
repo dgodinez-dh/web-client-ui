@@ -5,6 +5,7 @@ import {
   getOwnerDocument,
   getOwnerWindow,
   identityExtractHTMLElement,
+  isCustomEvent,
   isElement,
   isHTMLElement,
   syncAnimationStartTime,
@@ -135,6 +136,26 @@ describe('cross-window helpers', () => {
       ['undefined', () => undefined, false],
     ])('returns the right result for %s', (_, getValue, expected) => {
       expect(isHTMLElement(getValue())).toBe(expected);
+    });
+  });
+
+  describe('isCustomEvent', () => {
+    it.each([
+      ['a CustomEvent', () => new CustomEvent('error'), true],
+      [
+        'a CustomEvent from another window',
+        () =>
+          new (popout as Window & typeof globalThis).CustomEvent('error', {
+            detail: 'failed',
+          }),
+        true,
+      ],
+      ['a plain Event', () => new Event('error'), false],
+      ['an Error', () => new Error('failed'), false],
+      ['an object with detail', () => ({ detail: 'failed' }), false],
+      ['null', () => null, false],
+    ])('returns the right result for %s', (_, getValue, expected) => {
+      expect(isCustomEvent(getValue())).toBe(expected);
     });
   });
 

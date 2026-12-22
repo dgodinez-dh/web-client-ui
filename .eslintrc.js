@@ -13,6 +13,8 @@ const OPT_IN_POPOUT_PACKAGES = [
   'filters',
   'jsapi-bootstrap',
   'plugin',
+  'react-hooks',
+  'utils',
 ];
 
 // Drawing code requests frames from the window it draws into

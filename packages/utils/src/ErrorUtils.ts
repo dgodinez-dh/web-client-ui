@@ -1,3 +1,5 @@
+import { isCustomEvent } from './DOMUtils';
+
 /**
  * Returns an error message from an object. Guaranteed not to be an empty string.
  * @param error Error object to get the message from.
@@ -5,7 +7,7 @@
  */
 export function getErrorMessage(error: unknown): string | undefined {
   let errorObj = error;
-  if (error instanceof CustomEvent) {
+  if (isCustomEvent(error)) {
     errorObj = error.detail;
   }
   let message = '';

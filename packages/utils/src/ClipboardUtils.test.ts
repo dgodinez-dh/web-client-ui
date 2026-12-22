@@ -1,9 +1,11 @@
+import { assertNotNull } from './Asserts';
 import { copyToClipboard, readFromClipboard } from './ClipboardUtils';
 import {
   ClipboardPermissionsDeniedError,
   ClipboardUnavailableError,
 } from './errors';
 import { checkPermission } from './PermissionUtils';
+import { getPopoutWindowService } from './PopoutWindowService';
 
 document.execCommand = jest.fn();
 
@@ -171,6 +173,51 @@ describe('Clipboard', () => {
       );
       expect(checkPermission).toHaveBeenCalledTimes(2);
       expect(mockClipboard.readText).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('focused popout window', () => {
+    let popout: Window;
+
+    beforeEach(() => {
+      jest.resetAllMocks();
+      const iframe = document.createElement('iframe');
+      document.body.appendChild(iframe);
+      assertNotNull(iframe.contentWindow);
+      popout = iframe.contentWindow;
+      getPopoutWindowService().registerWindow(popout);
+      jest.spyOn(document, 'hasFocus').mockReturnValue(false);
+      jest.spyOn(popout.document, 'hasFocus').mockReturnValue(true);
+    });
+
+    afterEach(() => {
+      getPopoutWindowService().unregisterWindow(popout);
+      document.body.innerHTML = '';
+      jest.restoreAllMocks();
+    });
+
+    it('writes with the popout clipboard', async () => {
+      const writeText = jest.fn().mockResolvedValue(undefined);
+      Object.defineProperty(popout.navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText },
+      });
+
+      await copyToClipboard('test');
+
+      expect(writeText).toHaveBeenCalledWith('test');
+    });
+
+    it('falls back to the popout document', async () => {
+      Object.defineProperty(popout.navigator, 'clipboard', {
+        configurable: true,
+        value: undefined,
+      });
+      popout.document.execCommand = jest.fn(() => true);
+
+      await copyToClipboard('test');
+
+      expect(popout.document.execCommand).toHaveBeenCalledWith('copy');
     });
   });
 });

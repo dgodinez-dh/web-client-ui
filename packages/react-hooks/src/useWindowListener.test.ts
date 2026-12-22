@@ -291,4 +291,24 @@ describe('useWindowListener', () => {
 
     expect(mockCallback).not.toHaveBeenCalled();
   });
+
+  it('should listen on the given window instead of the main window', () => {
+    const iframe = document.createElement('iframe');
+    document.body.appendChild(iframe);
+    const popout = iframe.contentWindow as Window;
+    const { unmount } = renderHook(() =>
+      useWindowListener('resize', mockCallback, undefined, popout)
+    );
+
+    window.dispatchEvent(new Event('resize'));
+    expect(mockCallback).not.toHaveBeenCalled();
+
+    popout.dispatchEvent(new Event('resize'));
+    expect(mockCallback).toHaveBeenCalledTimes(1);
+
+    unmount();
+    popout.dispatchEvent(new Event('resize'));
+    expect(mockCallback).toHaveBeenCalledTimes(1);
+    iframe.remove();
+  });
 });

@@ -25,6 +25,16 @@ export function isHTMLElement(value: unknown): value is HTMLElement {
 }
 
 /**
+ * Check if a value is a CustomEvent. Unlike `instanceof CustomEvent`, this is
+ * true for events from any window, such as a popout window.
+ * @param value Value to check
+ * @returns True if the value is a CustomEvent
+ */
+export function isCustomEvent(value: unknown): value is CustomEvent {
+  return Object.prototype.toString.call(value) === '[object CustomEvent]';
+}
+
+/**
  * Get the document a node belongs to, which differs from the global
  * `document` for nodes rendered into a popout window.
  * @param node Node to get the document of
@@ -33,11 +43,13 @@ export function isHTMLElement(value: unknown): value is HTMLElement {
  */
 export function getOwnerDocument(node?: Node | null): Document {
   if (node == null) {
+    // eslint-disable-next-line @deephaven/no-global-document -- fallback when there is no node
     return document;
   }
   if (node.nodeType === Node.DOCUMENT_NODE) {
     return node as Document;
   }
+  // eslint-disable-next-line @deephaven/no-global-document -- fallback for a detached node
   return node.ownerDocument ?? document;
 }
 
@@ -91,15 +103,19 @@ export function identityExtractHTMLElement<T>(
  * @param animationName Name of the CSS animation
  * @param startTime Start time in milliseconds relative to the animation timeline.
  * Default is 0.
+ * @param node Node in the document whose animations to sync. Defaults to the
+ * main document.
  */
 export function syncAnimationStartTime(
   animationName: string,
-  startTime = 0
+  startTime = 0,
+  node?: Node | null
 ): void {
-  const animations = document
+  const animations = getOwnerDocument(node)
     .getAnimations()
     .filter(
-      a => a instanceof CSSAnimation && a.animationName === animationName
+      // CSSAnimation is per window, so check for its property instead
+      a => 'animationName' in a && a.animationName === animationName
     );
 
   animations.forEach(a => {
@@ -113,6 +129,7 @@ export default {
   getOwnerDocument,
   getOwnerWindow,
   identityExtractHTMLElement,
+  isCustomEvent,
   isElement,
   isHTMLElement,
   syncAnimationStartTime,

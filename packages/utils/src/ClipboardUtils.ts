@@ -3,7 +3,9 @@ import {
   ClipboardUnavailableError,
 } from './errors';
 import UnsupportedPermissionError from './errors/UnsupportedPermissionError';
+import { isHTMLElement } from './DOMUtils';
 import { checkPermission } from './PermissionUtils';
+import { getPopoutWindowService } from './PopoutWindowService';
 
 /**
  * Copy the passed in text to the clipboard.
@@ -11,10 +13,11 @@ import { checkPermission } from './PermissionUtils';
  * @returns Promise Resolved on success, rejected on failure
  */
 export async function copyToClipboard(text: string): Promise<void> {
-  const { clipboard } = navigator;
+  // Browsers only allow clipboard access from the focused document
+  const { clipboard } = getPopoutWindowService().getFocusedWindow().navigator;
   if (clipboard !== undefined) {
     try {
-      return await navigator.clipboard.writeText(text);
+      return await clipboard.writeText(text);
     } catch {
       // Ignore error. Fallback to `copyToClipboardExecCommand` below
       // (same as when clipboard is not available).
@@ -29,17 +32,19 @@ export async function copyToClipboard(text: string): Promise<void> {
  * @param text The text to copy
  */
 export function copyToClipboardExecCommand(text: string): void {
-  const oldFocus = document.activeElement;
-  const textArea = document.createElement('textarea');
+  const { document: focusedDocument } =
+    getPopoutWindowService().getFocusedWindow();
+  const oldFocus = focusedDocument.activeElement;
+  const textArea = focusedDocument.createElement('textarea');
   textArea.value = text;
-  document.body.appendChild(textArea);
+  focusedDocument.body.appendChild(textArea);
   textArea.focus();
   textArea.select();
 
-  const result = document.execCommand('copy');
+  const result = focusedDocument.execCommand('copy');
 
-  document.body.removeChild(textArea);
-  if (oldFocus instanceof HTMLElement) {
+  focusedDocument.body.removeChild(textArea);
+  if (isHTMLElement(oldFocus)) {
     oldFocus.focus();
   }
 
@@ -52,7 +57,7 @@ export function copyToClipboardExecCommand(text: string): void {
  */
 export async function readFromClipboard(): Promise<string> {
   try {
-    const { clipboard } = navigator;
+    const { clipboard } = getPopoutWindowService().getFocusedWindow().navigator;
     if (clipboard === undefined) throw new ClipboardUnavailableError();
 
     let permissionState = await checkPermission('clipboard-read');

@@ -1,3 +1,4 @@
+/* eslint-disable @deephaven/no-global-document -- a temporary element only resolves a color, and popouts share the main window's theme */
 class ColorUtils {
   /**
    * THIS HAS POOR PERFORMANCE DUE TO DOM MANIPULATION
