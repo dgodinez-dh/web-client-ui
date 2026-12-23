@@ -34,11 +34,15 @@ export type PopoutWindowState = {
   initialConfig: ReactComponentConfig;
 };
 
-type WindowsListener = (windows: readonly PopoutWindowState[]) => void;
+type WindowStatesListener = (
+  windowStates: readonly PopoutWindowState[]
+) => void;
 
 /**
  * Screen position and size of a panel, used to open its window in the same
  * place
+ * @param container The panel's container
+ * @returns `window.open` features for the panel's bounds
  */
 function getScreenBounds(container: Container): string {
   const element = container.getElement()[0];
@@ -94,12 +98,12 @@ export class PopoutManager {
 
   private readonly dashboards = new Map<string, PopoutDashboard>();
 
-  private windows: readonly PopoutWindowState[] = [];
+  private windowStates: readonly PopoutWindowState[] = [];
 
   /** Popout layouts, by window ID */
   private readonly popoutLayouts = new Map<string, GoldenLayout>();
 
-  private readonly listeners = new Set<WindowsListener>();
+  private readonly listeners = new Set<WindowStatesListener>();
 
   private removeClosedListener?: () => void;
 
@@ -110,7 +114,7 @@ export class PopoutManager {
     this.popoutUrl = popoutUrl;
     this.handleWindowClosed = this.handleWindowClosed.bind(this);
     this.subscribe = this.subscribe.bind(this);
-    this.getWindows = this.getWindows.bind(this);
+    this.getWindowStates = this.getWindowStates.bind(this);
   }
 
   /** Start tracking popout windows closing */
@@ -142,25 +146,35 @@ export class PopoutManager {
         return;
       }
       this.dashboards.delete(dashboardId);
-      this.windows
+      this.windowStates
         .filter(state => state.dashboardId === dashboardId)
         .forEach(state => this.closeWindow(state.id));
     };
   }
 
+  /**
+   * Get a registered dashboard
+   * @param dashboardId ID of the dashboard
+   * @returns The dashboard, or undefined if it isn't registered
+   */
   getDashboard(dashboardId: string): PopoutDashboard | undefined {
     return this.dashboards.get(dashboardId);
   }
 
-  getWindows(): readonly PopoutWindowState[] {
-    return this.windows;
+  /**
+   * Get the state of each open popout window
+   * @returns State of each open window
+   */
+  getWindowStates(): readonly PopoutWindowState[] {
+    return this.windowStates;
   }
 
   /**
    * Listen for windows opening and closing
+   * @param listener Called with the state of each open window when they change
    * @returns Function that removes the listener
    */
-  subscribe(listener: WindowsListener): () => void {
+  subscribe(listener: WindowStatesListener): () => void {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
@@ -183,6 +197,7 @@ export class PopoutManager {
   /**
    * Whether a layout is in a popout window
    * @param layout Layout to check
+   * @returns True if the layout is a popout layout
    */
   isPopoutLayout(layout: GoldenLayout): boolean {
     return [...this.popoutLayouts.values()].includes(layout);
@@ -191,6 +206,7 @@ export class PopoutManager {
   /**
    * Whether a panel can pop out from its dashboard
    * @param container Container of the panel
+   * @returns True if the panel's dashboard allows it to pop out
    */
   canPopout(container: Container): boolean {
     const dashboard = this.getMainDashboard(container.layoutManager);
@@ -240,8 +256,8 @@ export class PopoutManager {
       return;
     }
 
-    this.setWindows([
-      ...this.windows,
+    this.setWindowStates([
+      ...this.windowStates,
       { id, window: popoutWindow, dashboardId, initialConfig },
     ]);
   }
@@ -253,7 +269,7 @@ export class PopoutManager {
    */
   popIn(container: Container): void {
     const windowId = this.getWindowIdForLayout(container.layoutManager);
-    const state = this.windows.find(({ id }) => id === windowId);
+    const state = this.windowStates.find(({ id }) => id === windowId);
     const dashboard =
       state == null ? undefined : this.dashboards.get(state.dashboardId);
     if (windowId == null || dashboard == null) {
@@ -286,12 +302,12 @@ export class PopoutManager {
    * @param windowId ID of the window
    */
   closeWindow(windowId: string): void {
-    const state = this.windows.find(({ id }) => id === windowId);
+    const state = this.windowStates.find(({ id }) => id === windowId);
     if (state == null) {
       return;
     }
     getPopoutWindowService().unregisterWindow(state.window);
-    this.setWindows(this.windows.filter(({ id }) => id !== windowId));
+    this.setWindowStates(this.windowStates.filter(({ id }) => id !== windowId));
     state.window.close();
   }
 
@@ -301,11 +317,11 @@ export class PopoutManager {
    * @param windowId ID of the window
    */
   handleClosedBeforeLoad(windowId: string): void {
-    const state = this.windows.find(({ id }) => id === windowId);
+    const state = this.windowStates.find(({ id }) => id === windowId);
     if (state == null) {
       return;
     }
-    this.setWindows(this.windows.filter(({ id }) => id !== windowId));
+    this.setWindowStates(this.windowStates.filter(({ id }) => id !== windowId));
     const dashboard = this.dashboards.get(state.dashboardId);
     if (dashboard != null) {
       LayoutUtils.openComponent({
@@ -315,27 +331,43 @@ export class PopoutManager {
     }
   }
 
+  /** Close all popout windows */
   private closeAll(): void {
-    const { windows } = this;
-    this.setWindows([]);
-    windows.forEach(state => {
+    const { windowStates } = this;
+    this.setWindowStates([]);
+    windowStates.forEach(state => {
       getPopoutWindowService().unregisterWindow(state.window);
       state.window.close();
     });
   }
 
-  /** The user closed or reloaded a popout, so its panels close */
+  /**
+   * The user closed or reloaded a popout, so its panels close
+   * @param win The window that closed
+   */
   private handleWindowClosed(win: Window): void {
-    if (this.windows.some(state => state.window === win)) {
-      this.setWindows(this.windows.filter(state => state.window !== win));
+    if (this.windowStates.some(state => state.window === win)) {
+      this.setWindowStates(
+        this.windowStates.filter(state => state.window !== win)
+      );
     }
   }
 
+  /**
+   * Get the dashboard whose main layout is the given layout
+   * @param layout Layout to look up
+   * @returns The dashboard, or undefined if the layout isn't a main layout
+   */
   private getMainDashboard(layout: GoldenLayout): PopoutDashboard | undefined {
     const dashboardId = this.getDashboardIdForMainLayout(layout);
     return dashboardId == null ? undefined : this.dashboards.get(dashboardId);
   }
 
+  /**
+   * Get the ID of the dashboard whose main layout is the given layout
+   * @param layout Layout to look up
+   * @returns The dashboard ID, or undefined if the layout isn't a main layout
+   */
   private getDashboardIdForMainLayout(
     layout: GoldenLayout
   ): string | undefined {
@@ -344,15 +376,24 @@ export class PopoutManager {
     )?.[0];
   }
 
+  /**
+   * Get the ID of the window that shows the given popout layout
+   * @param layout Layout to look up
+   * @returns The window ID, or undefined if the layout isn't a popout layout
+   */
   private getWindowIdForLayout(layout: GoldenLayout): string | undefined {
     return [...this.popoutLayouts].find(
       ([, popoutLayout]) => popoutLayout === layout
     )?.[0];
   }
 
-  private setWindows(windows: readonly PopoutWindowState[]): void {
-    this.windows = windows;
-    this.listeners.forEach(listener => listener(windows));
+  /**
+   * Update the state of the open windows and notify listeners
+   * @param windowStates State of each open window
+   */
+  private setWindowStates(windowStates: readonly PopoutWindowState[]): void {
+    this.windowStates = windowStates;
+    this.listeners.forEach(listener => listener(windowStates));
   }
 }
 

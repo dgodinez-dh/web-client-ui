@@ -19,12 +19,12 @@ export function PopoutManagerProvider({
   children,
 }: PopoutManagerProviderProps): JSX.Element {
   const manager = useMemo(() => new PopoutManager(popoutUrl), [popoutUrl]);
-  const [windows, setWindows] = useState(manager.getWindows());
+  const [windowStates, setWindowStates] = useState(manager.getWindowStates());
 
   useEffect(
     function startManager() {
-      setWindows(manager.getWindows());
-      const unsubscribe = manager.subscribe(setWindows);
+      setWindowStates(manager.getWindowStates());
+      const unsubscribe = manager.subscribe(setWindowStates);
       manager.start();
       // Popouts can't outlive the main window, which runs their panels
       const { mainWindow } = getPopoutWindowService();
@@ -42,7 +42,7 @@ export function PopoutManagerProvider({
   return (
     <PopoutManagerContext.Provider value={manager}>
       {children}
-      {windows.map(state => (
+      {windowStates.map(state => (
         <PopoutWindow key={state.id} manager={manager} state={state} />
       ))}
     </PopoutManagerContext.Provider>

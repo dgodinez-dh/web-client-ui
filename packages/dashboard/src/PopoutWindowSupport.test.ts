@@ -79,14 +79,14 @@ describe('PopoutManager', () => {
     );
     expect(container.parent.remove).toHaveBeenCalled();
     expect(consumePanelMoving(container)).toBe(true);
-    expect(manager.getWindows()).toEqual([
+    expect(manager.getWindowStates()).toEqual([
       expect.objectContaining({
         window: popoutWindow,
         dashboardId: DASHBOARD_ID,
         initialConfig: { ...PANEL_CONFIG, props: { value: 'hydrated' } },
       }),
     ]);
-    expect(listener).toHaveBeenCalledWith(manager.getWindows());
+    expect(listener).toHaveBeenCalledWith(manager.getWindowStates());
   });
 
   it('keeps the panel and shows a toast when pop-ups are blocked', () => {
@@ -98,7 +98,7 @@ describe('PopoutManager', () => {
 
     expect(toast).toHaveBeenCalled();
     expect(container.parent.remove).not.toHaveBeenCalled();
-    expect(manager.getWindows()).toEqual([]);
+    expect(manager.getWindowStates()).toEqual([]);
   });
 
   it('does not pop out panels that the dashboard blocks', () => {
@@ -120,7 +120,7 @@ describe('PopoutManager', () => {
 
   it('returns a panel to the dashboard and closes the empty window', () => {
     manager.popOut(makeContainer(mainLayout));
-    const [{ id }] = manager.getWindows();
+    const [{ id }] = manager.getWindowStates();
     const popoutLayout = makeLayout();
     manager.setPopoutLayout(id, popoutLayout);
     const container = makeContainer(popoutLayout);
@@ -134,12 +134,12 @@ describe('PopoutManager', () => {
       config: { ...PANEL_CONFIG, props: { value: 'hydrated' } },
     });
     expect(popoutWindow.close).toHaveBeenCalled();
-    expect(manager.getWindows()).toEqual([]);
+    expect(manager.getWindowStates()).toEqual([]);
   });
 
   it('keeps a window open while it has panels', () => {
     manager.popOut(makeContainer(mainLayout));
-    const [{ id }] = manager.getWindows();
+    const [{ id }] = manager.getWindowStates();
     manager.setPopoutLayout(id, makeLayout([{}]));
 
     manager.closeWindowIfEmpty(id);
@@ -149,7 +149,7 @@ describe('PopoutManager', () => {
 
   it('returns the panel when the window closes before it loads', () => {
     manager.popOut(makeContainer(mainLayout));
-    const [{ id, initialConfig }] = manager.getWindows();
+    const [{ id, initialConfig }] = manager.getWindowStates();
 
     manager.handleClosedBeforeLoad(id);
 
@@ -157,7 +157,7 @@ describe('PopoutManager', () => {
       root: mainLayout.root,
       config: initialConfig,
     });
-    expect(manager.getWindows()).toEqual([]);
+    expect(manager.getWindowStates()).toEqual([]);
   });
 
   it("closes a dashboard's windows when it unregisters", () => {
@@ -171,7 +171,7 @@ describe('PopoutManager', () => {
     unregister();
 
     expect(popoutWindow.close).toHaveBeenCalled();
-    expect(manager.getWindows()).toEqual([]);
+    expect(manager.getWindowStates()).toEqual([]);
   });
 
   it('closes all windows when it stops', () => {
@@ -181,6 +181,6 @@ describe('PopoutManager', () => {
     manager.stop();
 
     expect(popoutWindow.close).toHaveBeenCalled();
-    expect(manager.getWindows()).toEqual([]);
+    expect(manager.getWindowStates()).toEqual([]);
   });
 });
