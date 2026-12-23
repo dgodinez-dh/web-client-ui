@@ -186,6 +186,7 @@ export class LayoutManager extends EventEmitter {
   selectedItem: AbstractContentItem | null = null;
   eventHub: EventHub;
   private _parentLayoutManager?: LayoutManager;
+  private _childLayoutManagers = new Set<LayoutManager>();
   /** Window the layout's DOM events are bound to */
   private _eventWindow?: Window;
   config: Config;
@@ -208,6 +209,7 @@ export class LayoutManager extends EventEmitter {
 
     this.eventHub = options.eventHub ?? new EventHub();
     this._parentLayoutManager = options.parentLayoutManager;
+    this._parentLayoutManager?._childLayoutManagers.add(this);
 
     this.config = this._createConfig(config);
     this._originalContainer = container;
@@ -223,6 +225,11 @@ export class LayoutManager extends EventEmitter {
   /** Window the layout is rendered in, which may be a popout window */
   get ownerWindow(): Window {
     return getOwnerWindow(this.container[0]);
+  }
+
+  /** Layouts created with this one as their `parentLayoutManager` */
+  get childLayoutManagers(): LayoutManager[] {
+    return [...this._childLayoutManagers];
   }
 
   /**
@@ -512,6 +519,7 @@ export class LayoutManager extends EventEmitter {
    * within it. After this is called nothing should be left of the LayoutManager.
    */
   destroy() {
+    this._parentLayoutManager?._childLayoutManagers.delete(this);
     if (this.isInitialised === false || !this.root) {
       return;
     }

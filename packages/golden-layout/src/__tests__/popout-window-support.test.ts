@@ -120,6 +120,19 @@ describe('options', () => {
     expect(layout.eventHub).toBe(eventHub);
     expect(listener).toHaveBeenCalledWith(1);
   });
+
+  it('is tracked by its parent layout until destroyed', async () => {
+    const parent = new LayoutManager(CONFIG, document.createElement('div'));
+    parent.registerComponent('testComponent', TestComponent);
+
+    const popoutLayout = await createPopoutLayout(CONFIG, {
+      parentLayoutManager: parent,
+    });
+    expect(parent.childLayoutManagers).toEqual([popoutLayout]);
+
+    popoutLayout.destroy();
+    expect(parent.childLayoutManagers).toEqual([]);
+  });
 });
 
 describe('popout', () => {

@@ -38,6 +38,7 @@ function makeContentItem(type = 'root'): Partial<ContentItem> {
     isRoot: type === 'root',
     type,
     layoutManager: {
+      childLayoutManagers: [],
       createContentItem: ({ type: newType }) => makeContentItem(newType),
     },
   };
@@ -373,5 +374,47 @@ describe('getContentItemById', () => {
       'noItemFound'
     );
     expect(found).toBeNull();
+  });
+});
+
+describe('popout layouts', () => {
+  function makeRootWithPopout() {
+    const panel = Object.assign(makeContentItem('component'), {
+      config: { id: 'popped', component: 'TestPanel' },
+    });
+    const popoutStack = Object.assign(makeContentItem('stack'), {
+      contentItems: [panel],
+    });
+    const popoutRoot = Object.assign(makeContentItem('root'), {
+      contentItems: [popoutStack],
+    });
+    const root = makeContentItem('root');
+    root.layoutManager = {
+      ...root.layoutManager,
+      childLayoutManagers: [{ root: popoutRoot }],
+    } as unknown as ContentItem['layoutManager'];
+    return { root: root as ContentItem, popoutStack, panel };
+  }
+
+  it('finds the stack of a popped out panel by ID', () => {
+    const { root, popoutStack } = makeRootWithPopout();
+
+    expect(LayoutUtils.getStackForConfig(root, { id: 'popped' })).toBe(
+      popoutStack
+    );
+  });
+
+  it('finds a popped out panel by ID', () => {
+    const { root, panel } = makeRootWithPopout();
+
+    expect(LayoutUtils.getContentItemById(root, 'popped')).toBe(panel);
+  });
+
+  it('does not open new panels in a popout with the same component type', () => {
+    const { root } = makeRootWithPopout();
+
+    expect(
+      LayoutUtils.getStackForConfig(root, { component: 'TestPanel' })
+    ).toBeNull();
   });
 });

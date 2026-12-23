@@ -53,6 +53,30 @@ function isComponentConfig(config: ItemConfig): config is ComponentConfig {
   return (config as ComponentConfig).componentName !== undefined;
 }
 
+/**
+ * Search the popout layouts of a root's layout
+ * @param item Item that was searched. Only roots have popout layouts.
+ * @param search Search to run on each popout layout's root
+ * @returns The first result found, or null
+ */
+function searchPopoutLayouts<T>(
+  item: ContentItem,
+  search: (root: ContentItem) => T | null
+): T | null {
+  if (!isRoot(item)) {
+    return null;
+  }
+  const popoutLayouts = item.layoutManager.childLayoutManagers;
+  for (let i = 0; i < popoutLayouts.length; i += 1) {
+    const { root } = popoutLayouts[i];
+    const result = root == null ? null : search(root);
+    if (result != null) {
+      return result;
+    }
+  }
+  return null;
+}
+
 export function isReactComponentConfig(
   config: ItemConfig
 ): config is ReactComponentConfig {
@@ -317,11 +341,31 @@ class LayoutUtils {
   }
 
   /**
-   * Gets a content item by its ID
+   * Gets a content item by its ID. Searching from a root also searches its
+   * popout layouts.
    * @param item Golden layout content item to search for the content item. Typically the root.
    * @param searchId the ID
+   * @returns The content item, or null if not found
    */
   static getContentItemById(
+    item: ContentItem,
+    searchId: string | string[]
+  ): ContentItem | null {
+    return (
+      LayoutUtils.findContentItemById(item, searchId) ??
+      searchPopoutLayouts(item, root =>
+        LayoutUtils.findContentItemById(root, searchId)
+      )
+    );
+  }
+
+  /**
+   * Gets a content item by its ID, searching only the given item's tree
+   * @param item Golden layout content item to search
+   * @param searchId the ID
+   * @returns The content item, or null if not found
+   */
+  private static findContentItemById(
     item: ContentItem,
     searchId: string | string[]
   ): ContentItem | null {
@@ -334,7 +378,7 @@ class LayoutUtils {
     }
 
     for (let i = 0; i < item.contentItems.length; i += 1) {
-      const contentItem = this.getContentItemById(
+      const contentItem = this.findContentItemById(
         item.contentItems[i],
         searchId
       );
@@ -347,14 +391,40 @@ class LayoutUtils {
   }
 
   /**
-   * Gets the first stack which contains a contentItem with the given config values
+   * Gets the first stack which contains a contentItem with the given config values.
+   * Searching from a root for a panel ID also searches its popout layouts.
    * @param item Golden layout content item to search for the stack
    * @param config The item properties to match
+   * @param allowEmptyStack Whether to return the first empty stack found
+   * @returns The stack, or null if not found
    */
   static getStackForConfig(
     item: ContentItem,
     config: Partial<ItemConfig> = {},
     allowEmptyStack = false
+  ): Stack | null {
+    const stack = LayoutUtils.findStackForConfig(item, config, allowEmptyStack);
+    // Only panels with an ID are looked up in popouts, so new panels open in the dashboard
+    if (stack != null || config.id == null) {
+      return stack;
+    }
+    return searchPopoutLayouts(item, root =>
+      LayoutUtils.findStackForConfig(root, config, false)
+    );
+  }
+
+  /**
+   * Gets the first stack which contains a contentItem with the given config
+   * values, searching only the given item's tree
+   * @param item Golden layout content item to search
+   * @param config The item properties to match
+   * @param allowEmptyStack Whether to return the first empty stack found
+   * @returns The stack, or null if not found
+   */
+  private static findStackForConfig(
+    item: ContentItem,
+    config: Partial<ItemConfig>,
+    allowEmptyStack: boolean
   ): Stack | null {
     if (allowEmptyStack && isStack(item) && item.contentItems.length === 0) {
       return item;
@@ -372,7 +442,7 @@ class LayoutUtils {
         }
       }
 
-      const stack = this.getStackForConfig(
+      const stack = this.findStackForConfig(
         contentItem,
         config,
         allowEmptyStack
@@ -757,7 +827,10 @@ class LayoutUtils {
       stack.addChild(config);
     }
 
-    if (
+    if (stack.layoutManager !== root.layoutManager) {
+      // The panel was replaced in a popout window, so show that window
+      stack.layoutManager.ownerWindow.focus();
+    } else if (
       focusElement == null &&
       maintainFocusElement &&
       isHTMLElement(maintainFocusElement)
