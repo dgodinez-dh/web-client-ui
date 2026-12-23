@@ -3,8 +3,14 @@ import { getPopoutWindowService, isElement } from '@deephaven/utils';
 
 const STYLE_SELECTOR = 'style, link[rel="stylesheet"]';
 
+/** A main window style element's copy in the popout */
 type MirroredStyle = { clone: Element; text?: string };
 
+/**
+ * Get the CSS a style element applies
+ * @param style The style element
+ * @returns The text of its rules
+ */
 function getStyleText(style: HTMLStyleElement): string {
   // Some libraries, such as Plotly, add rules through the CSSOM, so they aren't in textContent
   try {
@@ -18,6 +24,11 @@ function getStyleText(style: HTMLStyleElement): string {
   return style.textContent ?? '';
 }
 
+/**
+ * Whether a node is or contains a style sheet
+ * @param node Node to check
+ * @returns True if the node is or contains a style or stylesheet link
+ */
 function isStyleNode(node: Node): boolean {
   return (
     isElement(node) &&
@@ -25,6 +36,11 @@ function isStyleNode(node: Node): boolean {
   );
 }
 
+/**
+ * Whether a mutation changes the document's style sheets
+ * @param record The mutation
+ * @returns True if the mutation adds, removes or edits a style sheet
+ */
 function isStyleMutation(record: MutationRecord): boolean {
   if (record.type === 'characterData') {
     return record.target.parentNode?.nodeName === 'STYLE';
@@ -36,6 +52,11 @@ function isStyleMutation(record: MutationRecord): boolean {
   );
 }
 
+/**
+ * Make an element's attributes match another's
+ * @param source Element to copy attributes from
+ * @param target Element to copy attributes to
+ */
 function copyAttributes(source: Element, target: Element): void {
   Array.from(target.attributes).forEach(({ name }) => {
     if (!source.hasAttribute(name)) {
@@ -60,6 +81,11 @@ export function useMirroredStyles(targetDocument: Document): void {
       const mirrored = new Map<Element, MirroredStyle>();
       let syncTimeout: ReturnType<typeof setTimeout> | undefined;
 
+      /**
+       * Create or update the popout's copy of a style sheet
+       * @param source The main window's style or stylesheet link
+       * @returns The copy
+       */
       function mirrorStyle(source: Element): MirroredStyle {
         let entry = mirrored.get(source);
         if (source.nodeName === 'STYLE') {
@@ -80,6 +106,7 @@ export function useMirroredStyles(targetDocument: Document): void {
         return entry;
       }
 
+      /** Add, update, remove and reorder copies to match the main window */
       function syncStyles(): void {
         syncTimeout = undefined;
         const sources = Array.from(
@@ -108,6 +135,7 @@ export function useMirroredStyles(targetDocument: Document): void {
         });
       }
 
+      /** Copy the `html` and `body` attributes, such as theme classes */
       function syncDocumentAttributes(): void {
         copyAttributes(
           sourceDocument.documentElement,
