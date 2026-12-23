@@ -10,6 +10,7 @@ import LayoutUtils from './layout/LayoutUtils';
 import PopoutManager, { type PopoutDashboard } from './popout/PopoutManager';
 import { consumePanelMoving } from './popout/PanelMoves';
 import PopoutEvent from './popout/PopoutEvent';
+import { getPopoutTitle } from './popout/PopoutWindow';
 
 /**
  * Panels move between the dashboard and popout windows without closing
@@ -280,5 +281,17 @@ describe('PopoutManager saved layouts', () => {
     manager.stop();
 
     expect(mainLayout.eventHub.emit).not.toHaveBeenCalled();
+  });
+});
+
+describe('getPopoutTitle', () => {
+  it.each([
+    ['Code Studio', 'Table', 'Code Studio – Table'],
+    [undefined, 'Table', 'Table'],
+    ['Code Studio', undefined, 'Code Studio'],
+    [undefined, undefined, 'Deephaven'],
+    ['', '', 'Deephaven'],
+  ])('titles %p and %p give %p', (dashboardTitle, panelTitle, expected) => {
+    expect(getPopoutTitle(dashboardTitle, panelTitle)).toBe(expected);
   });
 });

@@ -11,6 +11,7 @@ import LayoutUtils from '../layout/LayoutUtils';
 import { LayoutManagerContext } from '../layout/LayoutManagerContext';
 import { DashboardIdContext } from '../useDashboardId';
 import { FiberProvider } from '../useFiber';
+import { getDashboardData, useAppSelector } from '../redux';
 import type PopoutManager from './PopoutManager';
 import type { PopoutWindowState } from './PopoutManager';
 import useMirroredStyles from './useMirroredStyles';
@@ -53,6 +54,22 @@ function getPanelTitle(layout: GoldenLayout): string | undefined {
 }
 
 /**
+ * The popout window title, "{dashboard title} – {panel title}"
+ * @param dashboardTitle Title of the popout's dashboard
+ * @param panelTitle Title of the panel in the popout
+ * @returns The window title
+ */
+export function getPopoutTitle(
+  dashboardTitle: string | undefined,
+  panelTitle: string | undefined
+): string {
+  const parts = [dashboardTitle, panelTitle].filter(
+    (part): part is string => part != null && part !== ''
+  );
+  return parts.length > 0 ? parts.join(' – ') : DEFAULT_TITLE;
+}
+
+/**
  * Creates the popout layout in a loaded popout window and renders its panels
  * with the providers they need
  * @param props.manager The popout manager
@@ -67,8 +84,19 @@ function PopoutWindowContent({
   const dashboard = manager.getDashboard(dashboardId);
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const [layoutChildren, setLayoutChildren] = useState<React.ReactNode>(null);
+  const [panelTitle, setPanelTitle] = useState<string>();
+  const dashboardTitle = useAppSelector(
+    store => getDashboardData(store, dashboardId).title
+  );
 
   useMirroredStyles(popoutWindow.document);
+
+  useEffect(
+    function updateTitle() {
+      popoutWindow.document.title = getPopoutTitle(dashboardTitle, panelTitle);
+    },
+    [dashboardTitle, panelTitle, popoutWindow]
+  );
 
   useEffect(
     function createLayout() {
@@ -96,7 +124,7 @@ function PopoutWindowContent({
       }
       /** Update the window title and let the manager save or close it */
       function handleStateChanged(): void {
-        popoutWindow.document.title = getPanelTitle(layout) ?? DEFAULT_TITLE;
+        setPanelTitle(getPanelTitle(layout));
         manager.handlePopoutLayoutChanged(id);
       }
       /** Fit the layout to the resized window */
