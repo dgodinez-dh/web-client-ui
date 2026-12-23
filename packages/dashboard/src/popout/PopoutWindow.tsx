@@ -39,11 +39,23 @@ function getPopoutRoot(popoutWindow: Window): HTMLElement | null {
   }
 }
 
+/**
+ * Title of the first panel in a layout, used as the window title
+ * @param layout The popout layout
+ * @returns The panel's title, or undefined if the layout has no panels
+ */
 function getPanelTitle(layout: GoldenLayout): string | undefined {
   const [component] = layout.root.getItemsByType('component');
   return component?.config.title;
 }
 
+/**
+ * Creates the popout layout in a loaded popout window and renders its panels
+ * with the providers they need
+ * @param props.manager The popout manager
+ * @param props.state State of the popout window
+ * @returns The popout's content, or null if its dashboard isn't registered
+ */
 function PopoutWindowContent({
   manager,
   state,
@@ -75,13 +87,16 @@ function PopoutWindowContent({
         }
       );
 
+      /** Render the panels the layout added or removed */
       function handleReactChildrenChanged(): void {
         setLayoutChildren(layout.getReactChildren());
       }
+      /** Update the window title and close the window once it's empty */
       function handleStateChanged(): void {
         popoutWindow.document.title = getPanelTitle(layout) ?? DEFAULT_TITLE;
         manager.closeWindowIfEmpty(id);
       }
+      /** Fit the layout to the resized window */
       function handleResize(): void {
         layout.updateSize();
       }
@@ -128,6 +143,9 @@ function PopoutWindowContent({
 
 /**
  * Renders a popout window's panels into it, once its page has loaded
+ * @param props.manager The popout manager
+ * @param props.state State of the popout window
+ * @returns A portal into the popout's root, or null until the page loads
  */
 export function PopoutWindow({
   manager,
