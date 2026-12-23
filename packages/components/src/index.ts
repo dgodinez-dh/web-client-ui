@@ -36,6 +36,7 @@ export * from './MaskedInput';
 export * from './MaskedInputUtils';
 export * from './navigation';
 export { default as Option } from './Option';
+export * from './OwnerDocumentPortalProvider';
 export * from './popper';
 export * from './modal';
 export { default as RandomAreaPlotAnimation } from './RandomAreaPlotAnimation';

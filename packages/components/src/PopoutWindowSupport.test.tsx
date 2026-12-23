@@ -15,6 +15,7 @@ import DragUtils from './DragUtils';
 import ItemList from './ItemList';
 import LoadingSpinner from './LoadingSpinner';
 import { Modal } from './modal';
+import OwnerDocumentPortalProvider from './OwnerDocumentPortalProvider';
 import { Popper, Tooltip } from './popper';
 import TimeSlider from './TimeSlider';
 
@@ -300,6 +301,38 @@ describe('Modal', () => {
 
     popout.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(toggle).toHaveBeenCalled();
+  });
+});
+
+describe('OwnerDocumentPortalProvider', () => {
+  it("renders overlays from the main window into the node's document", () => {
+    // Content rendered in the main window, as when it is portaled into a popout
+    render(
+      <OwnerDocumentPortalProvider node={container}>
+        <Modal isOpen>
+          <div data-testid="modal-child">content</div>
+        </Modal>
+      </OwnerDocumentPortalProvider>
+    );
+
+    expect(
+      popout.document.body.querySelector('[data-testid="modal-child"]')
+    ).not.toBeNull();
+    expect(document.querySelector('[data-testid="modal-child"]')).toBeNull();
+  });
+
+  it('renders overlays into the main document without a node', () => {
+    render(
+      <OwnerDocumentPortalProvider node={null}>
+        <Modal isOpen>
+          <div data-testid="modal-child">content</div>
+        </Modal>
+      </OwnerDocumentPortalProvider>
+    );
+
+    expect(
+      document.querySelector('[data-testid="modal-child"]')
+    ).not.toBeNull();
   });
 });
 

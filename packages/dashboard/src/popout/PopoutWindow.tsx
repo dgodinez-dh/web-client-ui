@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { UNSAFE_PortalProvider as PortalProvider } from 'react-aria';
 import GoldenLayout from '@deephaven/golden-layout';
-import { ContextMenuRoot, SpectrumThemeProvider } from '@deephaven/components';
+import {
+  ContextMenuRoot,
+  OwnerDocumentPortalProvider,
+  SpectrumThemeProvider,
+} from '@deephaven/components';
 import { getPopoutWindowService } from '@deephaven/utils';
 import LayoutUtils from '../layout/LayoutUtils';
 import { LayoutManagerContext } from '../layout/LayoutManagerContext';
@@ -125,7 +128,7 @@ function PopoutWindowContent({
   }
 
   return (
-    <PortalProvider getContainer={() => popoutWindow.document.body}>
+    <OwnerDocumentPortalProvider node={popoutWindow.document}>
       <SpectrumThemeProvider isPortal>
         <LayoutManagerContext.Provider value={dashboard.layout}>
           <DashboardIdContext.Provider value={dashboardId}>
@@ -137,7 +140,7 @@ function PopoutWindowContent({
         </LayoutManagerContext.Provider>
         <ContextMenuRoot />
       </SpectrumThemeProvider>
-    </PortalProvider>
+    </OwnerDocumentPortalProvider>
   );
 }
 

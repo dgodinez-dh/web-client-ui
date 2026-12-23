@@ -33,8 +33,7 @@
     "lodash.throttle": "^4.1.1",
     "memoize-one": "^5.1.1",
     "nanoid": "^5.0.7",
-    "prop-types": "^15.7.2",
-    "react-aria": "3.48.0"
+    "prop-types": "^15.7.2"
   },
   "peerDependencies": {
     "react": ">=16.8.0",
