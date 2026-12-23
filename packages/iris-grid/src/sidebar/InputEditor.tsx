@@ -1,6 +1,7 @@
 import React, { Component, type ReactElement } from 'react';
 import type * as monaco from 'monaco-editor';
 import { Editor } from '@deephaven/console';
+import { getOwnerWindow, getPopoutWindowService } from '@deephaven/utils';
 import classNames from 'classnames';
 import './InputEditor.css';
 
@@ -20,6 +21,16 @@ interface InputEditorState {
   isEditorFocused: boolean;
   isEditorEmpty: boolean;
 }
+
+/**
+ * Whether an element is in a popout window
+ * @param element The element
+ * @returns True if the element isn't in the main window
+ */
+function isInPopout(element: Element): boolean {
+  return getOwnerWindow(element) !== getPopoutWindowService().mainWindow;
+}
+
 /**
  * A monaco editor that looks like an general input
  */
@@ -43,6 +54,7 @@ export class InputEditor extends Component<InputEditorProps, InputEditorState> {
     this.handleEditorFocus = this.handleEditorFocus.bind(this);
     this.handleEditorBlur = this.handleEditorBlur.bind(this);
     this.handleContainerClick = this.handleContainerClick.bind(this);
+    this.handlePointerDownCapture = this.handlePointerDownCapture.bind(this);
     this.handleKeyDown = this.handleKeyDown.bind(this);
 
     this.state = {
@@ -130,12 +142,49 @@ export class InputEditor extends Component<InputEditorProps, InputEditorState> {
   }
 
   // force editor to focus if clicked
-  handleContainerClick(): void {
+  handleContainerClick(event: React.MouseEvent): void {
     const { isEditorFocused } = this.state;
     if (isEditorFocused) {
       return;
     }
-    this.editor?.focus();
+    this.focusEditor(event.currentTarget);
+  }
+
+  /**
+   * Monaco's mouse handling uses the main window's document, so it can't
+   * focus the editor when clicked in a popout window. Focus it ourselves.
+   * @param event The pointer or mouse down event
+   */
+  handlePointerDownCapture(event: React.PointerEvent | React.MouseEvent): void {
+    if (!isInPopout(event.currentTarget)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this.focusEditor(event.currentTarget);
+  }
+
+  /**
+   * Focus the editor. In a popout window the cursor moves to the end, since
+   * Monaco can't place it where the user clicked.
+   * @param element An element in the same window as the editor
+   */
+  focusEditor(element: Element): void {
+    const { editor } = this;
+    if (editor == null) {
+      return;
+    }
+    if (!isInPopout(element)) {
+      editor.focus();
+      return;
+    }
+    const model = editor.getModel();
+    if (model != null) {
+      editor.setPosition(model.getFullModelRange().getEndPosition());
+    }
+    // `editor.focus()` checks the main window's active element, so Monaco would
+    // ignore typing. Focusing its text area directly works.
+    editor.getDomNode()?.querySelector('textarea')?.focus();
   }
 
   handleKeyDown(event: monaco.IKeyboardEvent): void {
@@ -162,6 +211,8 @@ export class InputEditor extends Component<InputEditorProps, InputEditorState> {
         )}
         role="presentation"
         onClick={this.handleContainerClick}
+        onPointerDownCapture={this.handlePointerDownCapture}
+        onMouseDownCapture={this.handlePointerDownCapture}
       >
         <Editor
           className="w-100"
