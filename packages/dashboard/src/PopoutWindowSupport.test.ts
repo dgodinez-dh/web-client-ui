@@ -17,12 +17,20 @@ import PopoutEvent from './popout/PopoutEvent';
 const POPOUT_URL = 'http://localhost/popout.html';
 const DASHBOARD_ID = 'dashboard';
 
+const FETCH = jest.fn();
+
 const PANEL_CONFIG: ReactComponentConfig = {
   type: 'react-component',
   component: 'TestPanel',
   title: 'Test',
   id: 'panel',
-  props: { value: 'dehydrated' },
+  props: { value: 'live', fetch: FETCH },
+};
+
+/** The panel's config after a move: dehydrated state plus its live props */
+const MOVED_CONFIG: ReactComponentConfig = {
+  ...PANEL_CONFIG,
+  props: { value: 'dehydrated', fetch: FETCH },
 };
 
 let manager: PopoutManager;
@@ -59,10 +67,9 @@ beforeEach(() => {
   mainLayout = makeLayout();
   dashboard = {
     layout: mainLayout,
-    dehydrateComponent: jest.fn((_name, config) => config),
-    hydrateComponent: jest.fn((_name, props) => ({
-      ...props,
-      value: 'hydrated',
+    dehydrateComponent: jest.fn((_name, config) => ({
+      ...config,
+      props: { value: 'dehydrated' },
     })),
     canPopout: jest.fn(() => true),
   };
@@ -95,7 +102,7 @@ describe('PopoutManager', () => {
       expect.objectContaining({
         window: popoutWindow,
         dashboardId: DASHBOARD_ID,
-        initialConfig: { ...PANEL_CONFIG, props: { value: 'hydrated' } },
+        initialConfig: MOVED_CONFIG,
       }),
     ]);
     expect(listener).toHaveBeenCalledWith(manager.getWindowStates());
@@ -143,7 +150,7 @@ describe('PopoutManager', () => {
     expect(container.parent.remove).toHaveBeenCalled();
     expect(LayoutUtils.openComponent).toHaveBeenCalledWith({
       root: mainLayout.root,
-      config: { ...PANEL_CONFIG, props: { value: 'hydrated' } },
+      config: MOVED_CONFIG,
     });
     expect(popoutWindow.close).toHaveBeenCalled();
     expect(manager.getWindowStates()).toEqual([]);
@@ -199,7 +206,6 @@ describe('PopoutManager', () => {
 
 describe('PopoutManager saved layouts', () => {
   const MAIN_STACK: ItemConfig = { type: 'stack', content: [] };
-  const HYDRATED_CONFIG = { ...PANEL_CONFIG, props: { value: 'hydrated' } };
 
   it('keeps the layout when no panels are popped out', () => {
     const content = [MAIN_STACK];
@@ -213,7 +219,7 @@ describe('PopoutManager saved layouts', () => {
     expect(manager.getMergedLayoutContent(DASHBOARD_ID, [MAIN_STACK])).toEqual([
       {
         type: 'row',
-        content: [MAIN_STACK, { type: 'stack', content: [HYDRATED_CONFIG] }],
+        content: [MAIN_STACK, { type: 'stack', content: [MOVED_CONFIG] }],
       },
     ]);
   });
@@ -243,7 +249,7 @@ describe('PopoutManager saved layouts', () => {
     manager.popOut(makeContainer(mainLayout));
 
     expect(manager.getMergedLayoutContent(DASHBOARD_ID, [])).toEqual([
-      { type: 'stack', content: [HYDRATED_CONFIG] },
+      { type: 'stack', content: [MOVED_CONFIG] },
     ]);
   });
 

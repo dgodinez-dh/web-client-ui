@@ -9,10 +9,7 @@ import { ToastQueue } from '@deephaven/components';
 import Log from '@deephaven/log';
 import { getPopoutWindowService } from '@deephaven/utils';
 import LayoutUtils, { isReactComponentConfig } from '../layout/LayoutUtils';
-import type {
-  PanelDehydraterFunction,
-  PanelHydraterFunction,
-} from '../PanelManager';
+import type { PanelDehydraterFunction } from '../PanelManager';
 import { markPanelMoving } from './PanelMoves';
 import PopoutEvent from './PopoutEvent';
 
@@ -26,7 +23,6 @@ const TOAST_TIMEOUT_MS = 5000;
 /** What the popout manager needs from each dashboard */
 export type PopoutDashboard = {
   layout: GoldenLayout;
-  hydrateComponent: PanelHydraterFunction;
   dehydrateComponent: PanelDehydraterFunction;
   canPopout: (componentName: string) => boolean;
 };
@@ -67,7 +63,7 @@ function getScreenBounds(container: Container): string {
  * Remove a panel from its layout without closing it
  * @param dashboard The dashboard that owns the panel
  * @param container The panel's container
- * @returns Hydrated config to add the panel to another layout
+ * @returns Config to add the panel to another layout
  */
 function takePanel(
   dashboard: PopoutDashboard,
@@ -84,13 +80,14 @@ function takePanel(
   if (dehydratedConfig == null) {
     return null;
   }
-  const props = dashboard.hydrateComponent(
-    config.component,
-    dehydratedConfig.props
-  );
   markPanelMoving(container);
   container.parent.remove();
-  return { ...dehydratedConfig, props };
+  // Keep the live props, since some can't be rebuilt from the dehydrated
+  // config, such as `fetch` for a chart made from a table without a variable
+  return {
+    ...dehydratedConfig,
+    props: { ...config.props, ...dehydratedConfig.props },
+  };
 }
 
 /**

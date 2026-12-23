@@ -228,12 +228,11 @@ export function DashboardLayout({
     function registerWithPopoutManager() {
       return popoutManager?.registerDashboard(id, {
         layout,
-        hydrateComponent,
         dehydrateComponent,
         canPopout,
       });
     },
-    [canPopout, dehydrateComponent, hydrateComponent, id, layout, popoutManager]
+    [canPopout, dehydrateComponent, id, layout, popoutManager]
   );
   const panelManager = useMemo(
     () =>
