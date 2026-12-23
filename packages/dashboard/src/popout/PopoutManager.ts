@@ -1,6 +1,10 @@
 import { nanoid } from 'nanoid';
 import type GoldenLayout from '@deephaven/golden-layout';
-import type { Container, ReactComponentConfig } from '@deephaven/golden-layout';
+import type {
+  Container,
+  ItemConfig,
+  ReactComponentConfig,
+} from '@deephaven/golden-layout';
 import { ToastQueue } from '@deephaven/components';
 import Log from '@deephaven/log';
 import { getPopoutWindowService } from '@deephaven/utils';
@@ -10,6 +14,7 @@ import type {
   PanelHydraterFunction,
 } from '../PanelManager';
 import { markPanelMoving } from './PanelMoves';
+import PopoutEvent from './PopoutEvent';
 
 const log = Log.module('PopoutManager');
 
@@ -86,6 +91,52 @@ function takePanel(
   markPanelMoving(container);
   container.parent.remove();
   return { ...dehydratedConfig, props };
+}
+
+/**
+ * Copy an item without its width, so its row sizes it
+ * @param item The item
+ * @returns The copy
+ */
+function withoutWidth(item: ItemConfig): ItemConfig {
+  const copy = { ...item };
+  delete copy.width;
+  return copy;
+}
+
+/**
+ * Add popout layouts to a dashboard's layout as extra items in its top row
+ * @param content The dashboard layout's content
+ * @param popoutContent The content of each popout layout
+ * @returns Content with a single root item, since a layout root allows one
+ */
+function mergeLayoutContent(
+  content: ItemConfig[],
+  popoutContent: ItemConfig[]
+): ItemConfig[] {
+  if (popoutContent.length === 0) {
+    return content;
+  }
+  const [first] = content;
+  if (content.length === 1 && first.type === 'row') {
+    const rowContent = first.content ?? [];
+    // Golden-layout scales row widths to fit, so match the average item
+    const width = 100 / Math.max(rowContent.length, 1);
+    return [
+      {
+        ...first,
+        content: [
+          ...rowContent,
+          ...popoutContent.map(item => ({ ...item, width })),
+        ],
+      },
+    ];
+  }
+  const items = [...content, ...popoutContent];
+  if (items.length === 1) {
+    return items;
+  }
+  return [{ type: 'row', content: items.map(withoutWidth) }];
 }
 
 /**
@@ -260,6 +311,7 @@ export class PopoutManager {
       ...this.windowStates,
       { id, window: popoutWindow, dashboardId, initialConfig },
     ]);
+    this.notifyLayoutChanged(dashboardId);
   }
 
   /**
@@ -286,6 +338,44 @@ export class PopoutManager {
   }
 
   /**
+   * Called by the popout window when its layout changes
+   * @param windowId ID of the window
+   */
+  handlePopoutLayoutChanged(windowId: string): void {
+    const state = this.windowStates.find(({ id }) => id === windowId);
+    if (state == null) {
+      return;
+    }
+    this.notifyLayoutChanged(state.dashboardId);
+    this.closeWindowIfEmpty(windowId);
+  }
+
+  /**
+   * Add the panels in a dashboard's popout windows to its layout, so saving
+   * the layout keeps them. They reopen in the dashboard, since browsers only
+   * open windows when the user clicks.
+   * @param dashboardId ID of the dashboard
+   * @param content The dashboard layout's content
+   * @returns The content with the popout panels added
+   */
+  getMergedLayoutContent(
+    dashboardId: string,
+    content: ItemConfig[]
+  ): ItemConfig[] {
+    const popoutContent = this.windowStates
+      .filter(state => state.dashboardId === dashboardId)
+      .flatMap((state): ItemConfig[] => {
+        const popoutLayout = this.popoutLayouts.get(state.id);
+        // The window hasn't loaded yet
+        if (popoutLayout == null) {
+          return [{ type: 'stack', content: [state.initialConfig] }];
+        }
+        return popoutLayout.toConfig().content;
+      });
+    return mergeLayoutContent(content, popoutContent);
+  }
+
+  /**
    * Close a window if its layout has no panels left
    * @param windowId ID of the window
    */
@@ -309,6 +399,7 @@ export class PopoutManager {
     getPopoutWindowService().unregisterWindow(state.window);
     this.setWindowStates(this.windowStates.filter(({ id }) => id !== windowId));
     state.window.close();
+    this.notifyLayoutChanged(state.dashboardId);
   }
 
   /**
@@ -329,9 +420,13 @@ export class PopoutManager {
         config: state.initialConfig,
       });
     }
+    this.notifyLayoutChanged(state.dashboardId);
   }
 
-  /** Close all popout windows */
+  /**
+   * Close all popout windows. Doesn't notify dashboards, so the main window
+   * unloading doesn't save layouts without the popout panels.
+   */
   private closeAll(): void {
     const { windowStates } = this;
     this.setWindowStates([]);
@@ -346,11 +441,24 @@ export class PopoutManager {
    * @param win The window that closed
    */
   private handleWindowClosed(win: Window): void {
-    if (this.windowStates.some(state => state.window === win)) {
-      this.setWindowStates(
-        this.windowStates.filter(state => state.window !== win)
-      );
+    const state = this.windowStates.find(({ window }) => window === win);
+    if (state == null) {
+      return;
     }
+    this.setWindowStates(
+      this.windowStates.filter(({ window }) => window !== win)
+    );
+    this.notifyLayoutChanged(state.dashboardId);
+  }
+
+  /**
+   * Tell a dashboard its popout panels changed, so it saves its layout
+   * @param dashboardId ID of the dashboard
+   */
+  private notifyLayoutChanged(dashboardId: string): void {
+    this.dashboards
+      .get(dashboardId)
+      ?.layout.eventHub.emit(PopoutEvent.LAYOUT_CHANGED);
   }
 
   /**

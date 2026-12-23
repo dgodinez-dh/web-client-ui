@@ -42,6 +42,7 @@ import {
 import DashboardPanelWrapper from './DashboardPanelWrapper';
 import { PanelIdContext } from './usePanelId';
 import { usePopoutManager } from './popout/PopoutManagerContext';
+import PopoutEvent from './popout/PopoutEvent';
 
 export type DashboardLayoutConfig = ItemConfig[];
 
@@ -301,7 +302,9 @@ export function DashboardLayout({
     if (isItemDragging) return;
 
     const glConfig = layout.toConfig();
-    const contentConfig = glConfig.content;
+    const contentConfig =
+      popoutManager?.getMergedLayoutContent(id, glConfig.content) ??
+      glConfig.content;
     const dehydratedLayoutConfig = LayoutUtils.dehydrateLayoutConfig(
       contentConfig,
       dehydrateComponent
@@ -309,8 +312,10 @@ export function DashboardLayout({
     throttledProcessDehydratedLayoutConfig(dehydratedLayoutConfig);
   }, [
     dehydrateComponent,
+    id,
     isItemDragging,
     layout,
+    popoutManager,
     throttledProcessDehydratedLayoutConfig,
   ]);
 
@@ -348,6 +353,11 @@ export function DashboardLayout({
   useListener(
     layout.eventHub,
     PanelEvent.TITLE_CHANGED,
+    handleLayoutStateChanged
+  );
+  useListener(
+    layout.eventHub,
+    PopoutEvent.LAYOUT_CHANGED,
     handleLayoutStateChanged
   );
   useListener(layout, 'reactChildrenChanged', handleReactChildrenChange);

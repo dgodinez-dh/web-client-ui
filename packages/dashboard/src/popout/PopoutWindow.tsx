@@ -91,10 +91,10 @@ function PopoutWindowContent({
       function handleReactChildrenChanged(): void {
         setLayoutChildren(layout.getReactChildren());
       }
-      /** Update the window title and close the window once it's empty */
+      /** Update the window title and let the manager save or close it */
       function handleStateChanged(): void {
         popoutWindow.document.title = getPanelTitle(layout) ?? DEFAULT_TITLE;
-        manager.closeWindowIfEmpty(id);
+        manager.handlePopoutLayoutChanged(id);
       }
       /** Fit the layout to the resized window */
       function handleResize(): void {

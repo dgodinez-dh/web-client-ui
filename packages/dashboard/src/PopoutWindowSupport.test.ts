@@ -1,10 +1,15 @@
 import type GoldenLayout from '@deephaven/golden-layout';
-import type { Container, ReactComponentConfig } from '@deephaven/golden-layout';
+import type {
+  Container,
+  ItemConfig,
+  ReactComponentConfig,
+} from '@deephaven/golden-layout';
 import { ToastQueue } from '@deephaven/components';
 import { TestUtils } from '@deephaven/test-utils';
 import LayoutUtils from './layout/LayoutUtils';
 import PopoutManager, { type PopoutDashboard } from './popout/PopoutManager';
 import { consumePanelMoving } from './popout/PanelMoves';
+import PopoutEvent from './popout/PopoutEvent';
 
 /**
  * Panels move between the dashboard and popout windows without closing
@@ -25,9 +30,16 @@ let mainLayout: GoldenLayout;
 let dashboard: PopoutDashboard;
 let popoutWindow: Window;
 
-function makeLayout(contentItems: unknown[] = []): GoldenLayout {
+function makeLayout(
+  contentItems: unknown[] = [],
+  content: ItemConfig[] = []
+): GoldenLayout {
   return TestUtils.createMockProxy<GoldenLayout>({
     root: TestUtils.createMockProxy<GoldenLayout['root']>({ contentItems }),
+    eventHub: TestUtils.createMockProxy<GoldenLayout['eventHub']>({
+      emit: jest.fn(),
+    }),
+    toConfig: jest.fn(() => ({ content })) as GoldenLayout['toConfig'],
   });
 }
 
@@ -182,5 +194,85 @@ describe('PopoutManager', () => {
 
     expect(popoutWindow.close).toHaveBeenCalled();
     expect(manager.getWindowStates()).toEqual([]);
+  });
+});
+
+describe('PopoutManager saved layouts', () => {
+  const MAIN_STACK: ItemConfig = { type: 'stack', content: [] };
+  const HYDRATED_CONFIG = { ...PANEL_CONFIG, props: { value: 'hydrated' } };
+
+  it('keeps the layout when no panels are popped out', () => {
+    const content = [MAIN_STACK];
+
+    expect(manager.getMergedLayoutContent(DASHBOARD_ID, content)).toBe(content);
+  });
+
+  it('adds a loading popout panel to a new row', () => {
+    manager.popOut(makeContainer(mainLayout));
+
+    expect(manager.getMergedLayoutContent(DASHBOARD_ID, [MAIN_STACK])).toEqual([
+      {
+        type: 'row',
+        content: [MAIN_STACK, { type: 'stack', content: [HYDRATED_CONFIG] }],
+      },
+    ]);
+  });
+
+  it('adds loaded popout layouts to the top row', () => {
+    manager.popOut(makeContainer(mainLayout));
+    const [{ id }] = manager.getWindowStates();
+    const popoutStack: ItemConfig = { type: 'stack', content: [PANEL_CONFIG] };
+    manager.setPopoutLayout(id, makeLayout([{}], [popoutStack]));
+    const row: ItemConfig = {
+      type: 'row',
+      content: [
+        { ...MAIN_STACK, width: 50 },
+        { ...MAIN_STACK, width: 50 },
+      ],
+    };
+
+    expect(manager.getMergedLayoutContent(DASHBOARD_ID, [row])).toEqual([
+      {
+        ...row,
+        content: [...(row.content ?? []), { ...popoutStack, width: 50 }],
+      },
+    ]);
+  });
+
+  it('uses the popout layout when the dashboard is empty', () => {
+    manager.popOut(makeContainer(mainLayout));
+
+    expect(manager.getMergedLayoutContent(DASHBOARD_ID, [])).toEqual([
+      { type: 'stack', content: [HYDRATED_CONFIG] },
+    ]);
+  });
+
+  it('only adds the popouts of the given dashboard', () => {
+    manager.popOut(makeContainer(mainLayout));
+    const content = [MAIN_STACK];
+
+    expect(manager.getMergedLayoutContent('other', content)).toBe(content);
+  });
+
+  it('notifies the dashboard when its popout panels change', () => {
+    manager.popOut(makeContainer(mainLayout));
+    const [{ id }] = manager.getWindowStates();
+    manager.setPopoutLayout(id, makeLayout([{}]));
+    manager.handlePopoutLayoutChanged(id);
+    manager.closeWindow(id);
+
+    expect(mainLayout.eventHub.emit).toHaveBeenCalledTimes(3);
+    expect(mainLayout.eventHub.emit).toHaveBeenCalledWith(
+      PopoutEvent.LAYOUT_CHANGED
+    );
+  });
+
+  it('does not notify the dashboard when it stops', () => {
+    manager.popOut(makeContainer(mainLayout));
+    jest.mocked(mainLayout.eventHub.emit).mockClear();
+
+    manager.stop();
+
+    expect(mainLayout.eventHub.emit).not.toHaveBeenCalled();
   });
 });
